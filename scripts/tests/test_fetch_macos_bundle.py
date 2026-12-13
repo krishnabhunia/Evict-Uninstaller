@@ -262,6 +262,90 @@ class VerifiedReleaseTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "changed after"):
             bundle.verify_release(api.release, EXPECTED, api)
 
+    # ---- One pipeline: the native Mac release comes from the macos-* jobs of the suite workflow ----
+
+    JOBS_ROUTE = "/actions/runs/12345/jobs?filter=latest&per_page=100&page=1"
+
+    def pipeline_api(self, *, status="completed", conclusion="success"):
+        """A native release whose verification run is a run of windows.yml (one pipeline)."""
+        api = FakeGitHub()
+        api.routes["/actions/runs/12345"].update(
+            {"path": ".github/workflows/windows.yml", "status": status, "conclusion": conclusion})
+        found = [{"id": identity, "name": name, "status": "completed", "conclusion": "success",
+                  "started_at": "2026-11-05T10:20:00Z", "completed_at": "2026-11-05T10:31:00Z",
+                  "steps": [{"name": step, "conclusion": "success"} for step in steps]}
+                 for identity, (name, steps) in enumerate(bundle.PIPELINE_JOBS.items(), 2001)]
+        # The Windows jobs of the same run: still working, or failed. They are not part of the Mac proof.
+        found.append({"id": 2101, "name": "build", "status": "in_progress", "conclusion": None, "steps": []})
+        found.append({"id": 2102, "name": "publish", "status": "completed", "conclusion": "failure", "steps": []})
+        api.routes[self.JOBS_ROUTE] = {"total_count": len(found), "jobs": found}
+        return api
+
+    def test_pipeline_release_is_proven_by_its_mac_jobs_while_the_run_is_working_or_failed(self):
+        for status, conclusion in (("completed", "success"), ("in_progress", None), ("completed", "failure")):
+            with self.subTest(status=status, conclusion=conclusion):
+                api = self.pipeline_api(status=status, conclusion=conclusion)
+                selection = bundle.verify_release(api.release, EXPECTED, api)
+                self.assertEqual(RUN_ID, selection["run_id"])
+                self.assertEqual("mac-v1.0.1", selection["release"]["tag_name"])
+
+    def test_pipeline_release_needs_every_mac_job_and_the_build_step(self):
+        self.assertEqual(["macos-plan", "macos-freeze", "macos-build", "macos-publish"], list(bundle.PIPELINE_JOBS))
+        for index, name in enumerate(bundle.PIPELINE_JOBS):
+            for mutation in ("failure", "in_progress", "missing", "duplicate"):
+                api = self.pipeline_api()
+                found = api.routes[self.JOBS_ROUTE]["jobs"]
+                if mutation == "failure":
+                    found[index]["conclusion"] = "failure"
+                elif mutation == "in_progress":
+                    found[index].update({"status": "in_progress", "conclusion": None, "completed_at": None})
+                elif mutation == "missing":
+                    del found[index]
+                else:
+                    found.append(dict(found[index], id=2999))
+                api.routes[self.JOBS_ROUTE]["total_count"] = len(found)
+                with self.subTest(job=name, mutation=mutation):
+                    with self.assertRaises(bundle.ReleaseUnavailable):
+                        bundle.verify_release(api.release, EXPECTED, api)
+        api = self.pipeline_api()
+        api.routes[self.JOBS_ROUTE]["jobs"][2]["steps"][0]["conclusion"] = "skipped"
+        with self.assertRaises(bundle.ReleaseUnavailable):
+            bundle.verify_release(api.release, EXPECTED, api)
+
+    def test_pipeline_release_keeps_the_run_identity_checks(self):
+        invalid = (("head_sha", ORIGINAL), ("event", "pull_request"), ("path", ".github/workflows/build.yml"),
+                   ("repository", {"full_name": "other/repo"}), ("head_repository", {"full_name": "other/repo"}),
+                   ("created_at", "2026-11-05T10:30:30Z"))
+        for key, changed in invalid:
+            api = self.pipeline_api(status="in_progress", conclusion=None)
+            api.routes["/actions/runs/12345"][key] = changed
+            with self.subTest(key=key):
+                with self.assertRaises(bundle.ReleaseUnavailable):
+                    bundle.verify_release(api.release, EXPECTED, api)
+
+    def test_pipeline_proof_ends_when_the_publishing_job_ended(self):
+        # Published after the publishing job ended: not this job's release.
+        api = self.pipeline_api()
+        api.routes[self.JOBS_ROUTE]["jobs"][3]["completed_at"] = "2026-11-05T10:29:30Z"
+        with self.assertRaises(bundle.ReleaseUnavailable):
+            bundle.verify_release(api.release, EXPECTED, api)
+        # An asset changed after the publishing job ended, although the run itself was updated later.
+        api = self.pipeline_api()
+        api.release["assets"][0]["updated_at"] = "2026-11-05T10:45:00Z"
+        with self.assertRaisesRegex(RuntimeError, "changed after"):
+            bundle.verify_release(api.release, EXPECTED, api)
+
+    def test_separate_mac_workflow_releases_still_need_their_whole_run(self):
+        # Releases made before the one pipeline (mac-v1.2.0 and older) keep the old rule unchanged.
+        for status, conclusion in (("in_progress", None), ("completed", "failure")):
+            api = FakeGitHub()
+            api.routes["/actions/runs/12345"].update({"status": status, "conclusion": conclusion})
+            with self.subTest(status=status):
+                with self.assertRaises(bundle.ReleaseUnavailable):
+                    bundle.verify_release(api.release, EXPECTED, api)
+        api = FakeGitHub()
+        self.assertEqual(RUN_ID, bundle.verify_release(api.release, EXPECTED, api)["run_id"])
+
     def test_asset_identity_url_size_duplicates_and_digest_are_validated(self):
         for mutation in ("duplicate", "missing", "url", "size", "id", "state", "checksum_size", "digest"):
             value, _ = release()
