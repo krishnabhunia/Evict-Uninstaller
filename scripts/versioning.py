@@ -153,7 +153,10 @@ def affects_platform(paths: list[str], platform: str) -> bool:
     # Native releases are independent. A Windows download may carry a previously
     # verified Mac installer; this does not make a Mac source change a Windows release.
     native_platforms = (platform,)
-    workflows = (f".github/workflows/{'windows' if platform == 'windows' else 'macos'}.yml",)
+    # One pipeline (13 Dec 2026): .github/workflows/windows.yml builds and releases both platforms, so a change to it
+    # is delivery code for both. macos.yml was the separate Mac workflow until then; it stays a Mac path so that its
+    # removal and the older history are read the same way as before.
+    workflows = (".github/workflows/windows.yml",) + ((".github/workflows/macos.yml",) if platform == "macos" else ())
     for path in paths:
         path = path.replace("\\", "/")
         if is_document_or_test(path):
