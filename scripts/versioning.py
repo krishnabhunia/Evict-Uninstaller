@@ -23,6 +23,8 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlsplit
 from urllib.request import Request, urlopen
 
+from github_repository import ascii_lower, repository_url_matches, same_repository
+
 
 class VersionError(RuntimeError):
     pass
@@ -99,7 +101,7 @@ def retired_stable_reservation(release: dict[str, Any], repository: str, platfor
     if not markers:
         return None
     tag = str(release.get("tag_name") or "")
-    descriptor = RETIRED_STABLE_RESERVATIONS.get(repository, {}).get(platform, {}).get(tag)
+    descriptor = RETIRED_STABLE_RESERVATIONS.get(ascii_lower(repository), {}).get(platform, {}).get(tag)
     version = stable_tag_version(tag, platform)
     if (descriptor is None or version is None or len(markers) != 1
             or markers[0] != RETIRED_RESERVATION_MARKER + platform + " " + str(version)
@@ -110,14 +112,19 @@ def retired_stable_reservation(release: dict[str, Any], repository: str, platfor
         "Release-test request:": "Release-test request: true",
         "Original PR head:": "Original PR head: " + descriptor["original_pr_sha"],
         "Built and tested release source:": "Built and tested release source: " + descriptor["source_sha"],
-        "Explicit installed-update release test of": (
-            "Explicit installed-update release test of [PR #" + str(descriptor["pull_number"])
-            + "](https://github.com/" + repository + "/pull/" + str(descriptor["pull_number"]) + ")."),
     }
     for prefix, value in expected.items():
         matching = [line for line in lines if line.lstrip().startswith(prefix)]
         if matching != [value]:
             raise VersionError("Retired stable release reservation has missing or different provenance.")
+    # The historical text is immutable, but GitHub may spell its owner/repo
+    # differently today. All surrounding prose and the pull-request path stay exact.
+    prefix = f'Explicit installed-update release test of [PR #{descriptor["pull_number"]}]('
+    matching = [line for line in lines if line.lstrip().startswith("Explicit installed-update release test of")]
+    if (len(matching) != 1 or not matching[0].startswith(prefix) or not matching[0].endswith(").")
+            or not repository_url_matches(matching[0][len(prefix):-2], repository,
+                                          f'/pull/{descriptor["pull_number"]}')):
+        raise VersionError("Retired stable release reservation has missing or different provenance.")
     return version
 
 
@@ -248,9 +255,9 @@ def release_test_request(event: dict[str, Any], repository: str, platform: str, 
         raise VersionError("PR release tests must use beta; stable releases are published only from main.")
     base = pull.get("base") or {}
     head = pull.get("head") or {}
-    if ((event.get("repository") or {}).get("full_name") != repository
-            or (base.get("repo") or {}).get("full_name") != repository
-            or (head.get("repo") or {}).get("full_name") != repository or base.get("ref") != "main"):
+    if (not same_repository((event.get("repository") or {}).get("full_name"), repository)
+            or not same_repository((base.get("repo") or {}).get("full_name"), repository)
+            or not same_repository((head.get("repo") or {}).get("full_name"), repository) or base.get("ref") != "main"):
         raise VersionError("Release tests require a same-repository PR targeting main.")
     for identity in (pull.get("user") or {}, event.get("sender") or {}):
         login = identity.get("login") or ""
@@ -314,6 +321,19 @@ class GitHub:
         self.cache: dict[str, list[dict[str, Any]]] = {}
         self.release_cache: list[dict[str, Any]] | None = None
 
+    def _trusted_page_url(self, url: str, suffix: str) -> bool:
+        """Permit repository casing changes without normalizing the host or API path."""
+        try:
+            parsed = urlsplit(url)
+        except ValueError:
+            return False
+        if "#" in url:
+            return False
+        query = "?" + parsed.query if "?" in url else ""
+        return (repository_url_matches(url, self.repository, suffix + query, api=True)
+                or bool(self.repository_id) and url ==
+                f"https://api.github.com/repositories/{self.repository_id}{suffix}{query}")
+
     def merged_pull_requests(self, sha: str) -> list[dict[str, Any]]:
         if sha in self.cache:
             return self.cache[sha]
@@ -324,11 +344,7 @@ class GitHub:
         visited: set[str] = set()
         pulls: list[dict[str, Any]] = []
         while next_url:
-            parsed = urlsplit(next_url)
-            allowed_paths = [f"/repos/{self.repository}{suffix}"]
-            if self.repository_id:
-                allowed_paths.append(f"/repositories/{self.repository_id}{suffix}")
-            if (parsed.scheme != "https" or parsed.netloc != "api.github.com" or parsed.path not in allowed_paths
+            if (not self._trusted_page_url(next_url, suffix)
                     or next_url in visited or len(visited) >= 20):
                 raise VersionError("GitHub returned incomplete or untrusted pull-request pagination.")
             visited.add(next_url)
@@ -355,7 +371,7 @@ class GitHub:
         for pull in pulls:
             base = pull.get("base") or {}
             if (pull.get("merged_at") and base.get("ref") == "main"
-                    and (base.get("repo") or {}).get("full_name") == self.repository):
+                    and same_repository((base.get("repo") or {}).get("full_name"), self.repository)):
                 by_number[pull["number"]] = pull
         self.cache[sha] = list(by_number.values())
         return self.cache[sha]
@@ -369,11 +385,7 @@ class GitHub:
             visited: set[str] = set()
             releases: list[dict[str, Any]] = []
             while next_url:
-                parsed = urlsplit(next_url)
-                allowed = [f"/repos/{self.repository}{suffix}"]
-                if self.repository_id:
-                    allowed.append(f"/repositories/{self.repository_id}{suffix}")
-                if (parsed.scheme != "https" or parsed.netloc != "api.github.com" or parsed.path not in allowed
+                if (not self._trusted_page_url(next_url, suffix)
                         or next_url in visited or len(visited) >= 20):
                     raise VersionError("GitHub returned incomplete or untrusted release pagination.")
                 visited.add(next_url)
@@ -594,7 +606,7 @@ def build_plan(git: Git, github: Any, policy: dict[str, Any], platform: str, mod
         if retired_stable_reservation(release, repository, platform) is None:
             raise VersionError("The retired stable release reservation could not be authenticated.")
     if mode != "tag" and platform == "windows":
-        expected = RETIRED_STABLE_RESERVATIONS.get(repository, {}).get(platform, {})
+        expected = RETIRED_STABLE_RESERVATIONS.get(ascii_lower(repository), {}).get(platform, {})
         known_tags = set(git.run("tag", "--list").splitlines())
         # GitHub hides drafts from read-only/public release listings. This one historical,
         # already shipped reservation is pinned to its original reviewed immutable source.
@@ -763,7 +775,7 @@ def main(argv: list[str] | None = None) -> int:
         policy = json.loads(policy_path.read_text(encoding="utf-8")) if policy_path.exists() else {}
         if not policy and arguments.mode != "tag":
             raise VersionError("The release policy is required for stable and beta planning.")
-        repository = os.environ.get("GITHUB_REPOSITORY") or policy.get("repository") or "krishnabhunia/evict-uninstaller"
+        repository = os.environ.get("GITHUB_REPOSITORY") or policy.get("repository") or "krishnabhunia/Evict-Uninstaller"
         token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
         github = GitHub(repository, policy.get("repository_id"), token)
         event = json.loads(arguments.event_file.read_text(encoding="utf-8")) if arguments.event_file else {}

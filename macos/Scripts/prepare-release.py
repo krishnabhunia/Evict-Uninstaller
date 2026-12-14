@@ -124,7 +124,7 @@ def main():
         command += ["--beta-sequence", os.environ["GITHUB_RUN_NUMBER"] + "." + os.environ["GITHUB_RUN_ATTEMPT"]]
     plan = json.loads(subprocess.check_output(command, cwd=ROOT, text=True))
     tags = subprocess.check_output(["git", "tag", "--list"], cwd=ROOT, text=True).splitlines()
-    repository = os.environ.get("GITHUB_REPOSITORY", "krishnabhunia/evict-uninstaller")
+    repository = os.environ.get("GITHUB_REPOSITORY", "krishnabhunia/Evict-Uninstaller")
     releases = native_release_metadata(repository, os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN"))
     if args.mode == "beta":
         plan["version"] = reserve_beta_version(plan["core_version"], plan["version"], tags, releases)

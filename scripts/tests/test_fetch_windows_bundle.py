@@ -6,12 +6,15 @@ import importlib.util
 import io
 import os
 import subprocess
+import sys
 import tempfile
 import unittest
 import urllib.error
 import urllib.request
 from pathlib import Path
 from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 SPEC = importlib.util.spec_from_file_location(
     "fetch_windows_bundle", Path(__file__).resolve().parents[1] / "fetch_windows_bundle.py"
@@ -149,6 +152,45 @@ class WindowsBundleSourceTests(unittest.TestCase):
             with self.subTest(mutation=mutation):
                 with self.assertRaises(RuntimeError):
                     bundle.expected_assets("1.9.0", value)
+
+    def test_asset_repository_names_accept_old_current_and_mixed_ascii_case(self):
+        for repository in (
+            "krishnabhunia/evict-uninstaller", "krishnabhunia/Evict-Uninstaller",
+            "KrIsHnAbHuNiA/eViCt-UnInStAlLeR", "KRISHNABHUNIA/EVICT-UNINSTALLER",
+        ):
+            value = release()
+            for asset in value["assets"]:
+                asset["browser_download_url"] = asset["browser_download_url"].replace(bundle.REPOSITORY, repository)
+            with self.subTest(repository=repository):
+                self.assertEqual(4, len(bundle.expected_assets("1.9.0", value)))
+
+    def test_asset_urls_keep_everything_except_repository_case_exact(self):
+        original = release()["assets"][0]["browser_download_url"]
+        invalid = [
+            original.replace("https://", "HTTPS://"),
+            original.replace("github.com", "GITHUB.COM"),
+            original.replace("github.com", "github.com:443"),
+            original.replace("github.com", "other.example"),
+            original.replace("github.com", "user@github.com"),
+            original.replace("krishnabhunia", "other-owner"),
+            original.replace("Evict-Uninstaller", "Evict-Other"),
+            original.replace("krishnabhunia", "Krishnabhunia"),
+            original.replace("krishnabhunia", "kriſhnabhunia"),
+            original.replace("Evict-Uninstaller", "Evıct-Uninstaller"),
+            original.replace("Evict-Uninstaller", "Evİct-Uninstaller"),
+            original.replace("Evict-Uninstaller", "%45vict-Uninstaller"),
+            original.replace("/releases/", "/Releases/"),
+            original.replace("/download/", "/Download/"),
+            original.replace("/win-v1.9.0/", "/win-V1.9.0/"),
+            original.replace("Evict-Setup-1.9.0.exe", "evict-setup-1.9.0.exe"),
+            original.replace("/releases/", "/other/../releases/"),
+            original + "?", original + "?download=1", original + "#", original + "/",
+        ]
+        for url in invalid:
+            value = release()
+            value["assets"][0]["browser_download_url"] = url
+            with self.subTest(url=url), self.assertRaisesRegex(RuntimeError, "unexpected download URL"):
+                bundle.expected_assets("1.9.0", value)
 
     def test_api_redirects_and_untrusted_asset_redirects_are_rejected(self):
         request = urllib.request.Request("https://github.com/krishnabhunia/evict-uninstaller/releases/download/win-v1.9.0/Evict.exe")
