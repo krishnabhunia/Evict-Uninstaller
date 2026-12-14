@@ -70,7 +70,7 @@ public sealed class BuildInfoTests
         Assert.Equal("4.2.0", info.CoreVersion);
         Assert.Equal("Version 4.2.0-beta001 · Beta · Windows", info.Subtitle());
         Assert.Equal("This is a test build. It is beta 001 of Evict 4.2.0, made from a pull request.", info.BetaBanner);
-        Assert.Equal("https://github.com/krishnabhunia/evict-uninstaller/pull/35", info.PullRequestUrl);
+        Assert.Equal("https://github.com/krishnabhunia/Evict-Uninstaller/pull/35", info.PullRequestUrl);
         Assert.Equal("4e68c2a", info.CommitText);
         Assert.Equal("Evict_4.2.0-beta001.zip", info.DownloadName);
         Assert.Equal("04-Nov-2026, 19:55", info.BuiltOnText(India));
