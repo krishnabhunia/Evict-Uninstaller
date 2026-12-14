@@ -19,7 +19,9 @@ import urllib.request
 from pathlib import Path
 from typing import Callable
 
-REPOSITORY = "krishnabhunia/evict-uninstaller"
+from github_repository import repository_url_matches
+
+REPOSITORY = "krishnabhunia/Evict-Uninstaller"
 API_ROOT = f"https://api.github.com/repos/{REPOSITORY}"
 CORE_PATTERN = r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)"
 TAG_PATTERN = re.compile(rf"(?:win-v|v){CORE_PATTERN}\Z")
@@ -139,8 +141,8 @@ def expected_assets(version: str, release: dict) -> dict[str, dict]:
             raise RuntimeError(f"Release asset {name} has an invalid size")
         if asset.get("state") != "uploaded":
             raise RuntimeError(f"Release asset {name} is not completely uploaded")
-        expected_url = f"https://github.com/{REPOSITORY}/releases/download/{tag}/{name}"
-        if asset.get("browser_download_url") != expected_url:
+        if not repository_url_matches(
+                asset.get("browser_download_url"), REPOSITORY, f"/releases/download/{tag}/{name}"):
             raise RuntimeError(f"Release asset {name} has an unexpected download URL")
         selected[name] = asset
     return selected

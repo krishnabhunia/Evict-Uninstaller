@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.2.1 — 2026-12-14
+
+<!-- Evict automatic release; base: mac-v1.2.0 -->
+
+- ChatGPT-Evict-Repository-Case-Fix (#49)
+- Accept ASCII A–Z letter-case differences in the GitHub owner/repository identity across release workflows, Windows/macOS bundle validation, version planning and both apps' update checks.
+- Keep the URL scheme, host, route, tag and filename exact; retain source, repository-ID, checksum and release-provenance validation.
+- Preserve the historical release's pinned text and immutable assets.
+- Add regression coverage for mixed-case names and for unrelated identities or changed URL components.
+- Log this work and #48 in `claude/pr-index.md`, preserving existing rows on every update.
+
 ## 1.2.0 — 2026-11-09
 
 <!-- Evict automatic release; base: mac-v1.1.0 -->

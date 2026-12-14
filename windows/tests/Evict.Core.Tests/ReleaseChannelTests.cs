@@ -169,6 +169,29 @@ public sealed class ReleaseChannelTests
         Assert.Equal(canonical, handler.Requests[1]);
     }
 
+    [Theory]
+    [InlineData("krishnabhunia", "evict-uninstaller")]
+    [InlineData("krishnabhunia", "Evict-Uninstaller")]
+    [InlineData("KRISHNABHUNIA", "EVICT-UNINSTALLER")]
+    [InlineData("KrIsHnAbHuNiA", "eViCt-uNiNsTaLlEr")]
+    public async Task RepositoryNameCaseDoesNotHidePagedUpdatesOrVersionChoices(string owner, string repository)
+    {
+        var next = $"https://api.github.com/repos/{owner}/{repository}/releases?per_page=100&page=2";
+        using var handler = new FixtureHandler(request => request.RequestUri!.Query.Contains("page=2", StringComparison.Ordinal)
+            ? Response(ListJson(Release("win-v1.8.1")))
+            : Response(ListJson(Release("mac-v9.0.0")), next));
+        using var client = new HttpClient(handler);
+        var updater = new UpdateService(client, "unused", currentVersionLabel: "1.8.0");
+
+        var result = await updater.CheckAsync(CancellationToken.None);
+        var versions = await updater.ListVersionsAsync(CancellationToken.None);
+
+        Assert.Equal(UpdateStatus.UpdateAvailable, result.Status);
+        Assert.Equal("1.8.1", result.Release!.DisplayVersion);
+        Assert.Equal("1.8.1", Assert.Single(versions).DisplayVersion);
+        Assert.Equal(new[] { UpdateChecker.ReleasesApiUrl, next, UpdateChecker.ReleasesApiUrl, next }, handler.Requests);
+    }
+
     [Fact]
     public async Task AFailedLaterPageNeverReturnsAPartialWinner()
     {
@@ -192,6 +215,24 @@ public sealed class ReleaseChannelTests
     [InlineData("https://api.github.com:8443/repos/krishnabhunia/evict-uninstaller/releases?page=2")]
     [InlineData("https://api.github.com/repos/another-owner/another-repo/releases?page=2")]
     [InlineData("https://api.github.com/repositories/123456/releases?page=2")]
+    [InlineData("https://API.GITHUB.COM/repos/krishnabhunia/Evict-Uninstaller/releases?page=2")]
+    [InlineData("HTTPS://api.github.com/repos/krishnabhunia/Evict-Uninstaller/releases?page=2")]
+    [InlineData("https://api.github.com:443/repos/krishnabhunia/Evict-Uninstaller/releases?page=2")]
+    [InlineData("https://user:pass@api.github.com/repos/krishnabhunia/Evict-Uninstaller/releases?page=2")]
+    [InlineData("https://api.github.com/Repos/krishnabhunia/Evict-Uninstaller/releases?page=2")]
+    [InlineData("https://api.github.com/repos/krishnabhunia/Evict-Uninstaller/Releases?page=2")]
+    [InlineData("https://api.github.com/Repositories/1372964211/releases?page=2")]
+    [InlineData("https://api.github.com/repositories/1372964211/Releases?page=2")]
+    [InlineData("https://api.github.com/repos/another-owner/Evict-Uninstaller/releases?page=2")]
+    [InlineData("https://api.github.com/repos/krishnabhunia/another-repository/releases?page=2")]
+    [InlineData("https://api.github.com/repos/kriſhnabhunia/Evict-Uninstaller/releases?page=2")]
+    [InlineData("https://api.github.com/repos/Krishnabhunia/Evict-Uninstaller/releases?page=2")]
+    [InlineData("https://api.github.com/repos/krishnabhunia/evict-uninſtaller/releases?page=2")]
+    [InlineData("https://api.github.com/repos/%6brishnabhunia/Evict-Uninstaller/releases?page=2")]
+    [InlineData("https://api.github.com/repos/krishnabhunia/%45vict-Uninstaller/releases?page=2")]
+    [InlineData("https://api.github.com/repos/krishnabhunia/other/../Evict-Uninstaller/releases?page=2")]
+    [InlineData("https://api.github.com/repos/krishnabhunia/Evict-Uninstaller/releases/extra?page=2")]
+    [InlineData("https://api.github.com/repos/krishnabhunia/Evict-Uninstaller/releases?page=2#fragment")]
     public async Task UntrustedPaginationLinkIsUnavailableWithoutFollowingIt(string next)
     {
         using var handler = new FixtureHandler(_ => Response(ListJson(Release("win-v1.8.1")), next));
@@ -202,6 +243,8 @@ public sealed class ReleaseChannelTests
 
         Assert.Equal(UpdateStatus.Unavailable, result.Status);
         Assert.Single(handler.Requests);
+        await Assert.ThrowsAsync<InvalidDataException>(() => updater.ListVersionsAsync(CancellationToken.None));
+        Assert.Equal(2, handler.Requests.Count); // Each operation stopped after its first, trusted page.
     }
 
     [Theory]

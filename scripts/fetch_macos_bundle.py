@@ -25,6 +25,7 @@ import urllib.parse
 import urllib.request
 from typing import Callable
 
+from github_repository import repository_url_matches, same_repository
 from fetch_windows_bundle import (
     API_ROOT, REPOSITORY, MAX_API_BYTES, MAX_COMPONENT_BYTES, NoApiRedirect,
     download_asset, list_releases, read_checksum,
@@ -192,15 +193,15 @@ class GitHub:
     def verified_run(self, release: dict, source: str, native: bool) -> dict:
         if native:
             url = marker(release["body"], "Verification run")
-            match = re.fullmatch(r"https://github\.com/" + re.escape(REPOSITORY) + r"/actions/runs/([1-9][0-9]*)", url)
-            if not match:
+            match = re.fullmatch(r"https://github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/actions/runs/([1-9][0-9]*)", url)
+            if not match or not same_repository(match[1], REPOSITORY):
                 raise RuntimeError("Native verification run belongs to an unexpected repository")
             original = marker(release["body"], "Original source")
             if not SHA.fullmatch(original):
                 raise RuntimeError("Invalid original native source")
             if not self.native_source_matches(source, original):
                 raise RuntimeError("Native release source differs from its verified original application source")
-            runs = [self.get("/actions/runs/" + match[1])]
+            runs = [self.get("/actions/runs/" + match[2])]
             workflow = ".github/workflows/macos.yml"
         else:
             original = self.event_source(source)
@@ -210,8 +211,8 @@ class GitHub:
             if (run.get("status") != "completed" or run.get("conclusion") != "success"
                     or run.get("head_sha") != original or run.get("path") != workflow
                     or run.get("event") not in ("push", "workflow_dispatch")
-                    or run.get("repository", {}).get("full_name") != REPOSITORY
-                    or run.get("head_repository", {}).get("full_name") != REPOSITORY
+                    or not same_repository(run.get("repository", {}).get("full_name"), REPOSITORY)
+                    or not same_repository(run.get("head_repository", {}).get("full_name"), REPOSITORY)
                     or not isinstance(run.get("id"), int) or isinstance(run.get("id"), bool) or run["id"] <= 0):
                 continue
             if not timestamp(run.get("created_at")) <= timestamp(release.get("published_at")) <= timestamp(run.get("updated_at")):
@@ -253,7 +254,8 @@ def expected_assets(release: dict, name: str) -> dict[str, dict]:
         if (asset.get("state") != "uploaded" or not isinstance(asset.get("size"), int)
                 or isinstance(asset["size"], bool) or not 0 < asset["size"] <= limit
                 or not isinstance(asset.get("id"), int) or isinstance(asset["id"], bool) or asset["id"] <= 0
-                or asset.get("browser_download_url") != f"https://github.com/{REPOSITORY}/releases/download/{release['tag_name']}/{filename}"):
+                or not repository_url_matches(asset.get("browser_download_url"), REPOSITORY,
+                                              f"/releases/download/{release['tag_name']}/{filename}")):
             raise RuntimeError(f"Native asset {filename} is incomplete or has an unexpected identity")
         digest = asset.get("digest")
         if digest is not None and not re.fullmatch(r"sha256:[0-9a-f]{64}", str(digest)):
