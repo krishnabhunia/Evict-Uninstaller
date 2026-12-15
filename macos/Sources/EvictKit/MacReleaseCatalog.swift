@@ -93,7 +93,7 @@ public struct MacRelease: Identifiable, Equatable, Sendable {
     public let checksum: MacReleaseAsset
     public var id: String { tag }
     public var isBeta: Bool { version.isBeta }
-    public var pageURL: URL { URL(string: "https://github.com/krishnabhunia/evict-uninstaller/releases/tag/\(tag)")! }
+    public var pageURL: URL { URL(string: "https://github.com/\(MacReleasePolicy.repository)/releases/tag/\(tag)")! }
 
     public init(tag: String, version: MacReleaseVersion, title: String, notes: String,
                 publishedAt: Date? = nil, archive: MacReleaseAsset, checksum: MacReleaseAsset) {
@@ -115,19 +115,30 @@ public enum MacReleaseError: LocalizedError, Sendable {
 }
 
 public enum MacReleasePolicy {
-    public static let repository = "krishnabhunia/evict-uninstaller"
+    public static let repository = "krishnabhunia/Evict-Uninstaller"
     public static let maximumArchiveBytes: Int64 = 512 * 1024 * 1024
 
-    /// Match the exact repository, immutable native tag and asset, not a similar-looking URL.
+    /// Only owner/repository ASCII letter case may differ; the host, native tag and asset stay exact.
     public static func isReleaseAssetURL(_ url: URL, tag: String, assetName: String) -> Bool {
-        guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
+        guard url.absoluteString.hasPrefix("https://github.com/"),
+              let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
               components.scheme == "https", components.host == "github.com", components.port == nil,
               components.user == nil, components.password == nil, components.query == nil, components.fragment == nil,
               tag.hasPrefix("mac-v"), let version = MacReleaseVersion(String(tag.dropFirst(5))),
               tag == "mac-v" + version.rawValue,
-              !assetName.contains("/"), !assetName.contains("\\"),
-              components.path == "/\(repository)/releases/download/\(tag)/\(assetName)" else { return false }
-        return true
+              !assetName.contains("/"), !assetName.contains("\\") else { return false }
+        // Compare the encoded path so escapes cannot disguise a different name or path segment.
+        let parts = components.percentEncodedPath.split(separator: "/", omittingEmptySubsequences: false)
+        let expectedRepository = repository.split(separator: "/")
+        return parts.count == 7 && parts[0].isEmpty &&
+            sameRepositoryName(parts[1], expectedRepository[0]) &&
+            sameRepositoryName(parts[2], expectedRepository[1]) &&
+            parts[3] == "releases" && parts[4] == "download" && parts[5] == tag && parts[6] == assetName
+    }
+
+    private static func sameRepositoryName(_ actual: Substring, _ expected: Substring) -> Bool {
+        let fold: (UInt8) -> UInt8 = { byte in byte >= 65 && byte <= 90 ? byte + 32 : byte }
+        return actual.utf8.map(fold) == expected.utf8.map(fold)
     }
 
     /// GitHub serves asset bytes from these HTTPS hosts after its authenticated redirect.

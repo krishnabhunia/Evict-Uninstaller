@@ -129,8 +129,8 @@ public class Build3Tests
     [Fact]
     public void RepoIsTheMergedRepository()
     {
-        Assert.Equal("https://github.com/krishnabhunia/evict-uninstaller/releases", UpdateChecker.ReleasesUrl);
-        Assert.EndsWith("/repos/krishnabhunia/evict-uninstaller/releases/latest", UpdateChecker.LatestApiUrl);
+        Assert.Equal("https://github.com/krishnabhunia/Evict-Uninstaller/releases", UpdateChecker.ReleasesUrl);
+        Assert.EndsWith("/repos/krishnabhunia/Evict-Uninstaller/releases/latest", UpdateChecker.LatestApiUrl);
     }
 
     [Fact]
@@ -187,7 +187,7 @@ public class Build3Tests
         Assert.NotNull(r);
         Assert.Equal(new Version(1, 3, 0), r!.Version);
         var exe = UpdateChecker.PickAsset(r, false)!;
-        Assert.Equal("https://github.com/krishnabhunia/evict-uninstaller/releases/download/win-v1.3.0/Evict.exe", exe.DownloadUrl);
+        Assert.Equal("https://github.com/krishnabhunia/Evict-Uninstaller/releases/download/win-v1.3.0/Evict.exe", exe.DownloadUrl);
         Assert.Equal("Evict-Setup-1.3.0.exe", UpdateChecker.PickAsset(r, true)!.Name);
         Assert.Null(UpdateChecker.ReleaseFromTag("nightly"));
     }

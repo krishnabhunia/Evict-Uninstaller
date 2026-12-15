@@ -90,9 +90,24 @@ final class MacReleaseCatalogTests: XCTestCase {
         let good = "https://github.com/krishnabhunia/evict-uninstaller/releases/download/\(tag)/\(name)"
         XCTAssertTrue(MacReleasePolicy.isReleaseAssetURL(try XCTUnwrap(URL(string: good)), tag: tag, assetName: name))
         for bad in [good.replacingOccurrences(of: "https:", with: "http:"),
+                    good.replacingOccurrences(of: "https:", with: "HTTPS:"),
                     good.replacingOccurrences(of: "github.com", with: "github.com.evil.example"),
+                    good.replacingOccurrences(of: "github.com", with: "GITHUB.COM"),
                     good.replacingOccurrences(of: "github.com", with: "user:pass@github.com"),
                     good.replacingOccurrences(of: "krishnabhunia", with: "another-user"),
+                    good.replacingOccurrences(of: "krishnabhunia", with: "kriſhnabhunia"),
+                    good.replacingOccurrences(of: "krishnabhunia", with: "Krishnabhunia"),
+                    good.replacingOccurrences(of: "krishnabhunia", with: "%6brishnabhunia"),
+                    good.replacingOccurrences(of: "evict-uninstaller", with: "another-repository"),
+                    good.replacingOccurrences(of: "evict-uninstaller", with: "evict-uninſtaller"),
+                    good.replacingOccurrences(of: "evict-uninstaller", with: "%65vict-uninstaller"),
+                    good.replacingOccurrences(of: "/releases/", with: "/Releases/"),
+                    good.replacingOccurrences(of: "/download/", with: "/Download/"),
+                    good.replacingOccurrences(of: "/releases/", with: "/other/../releases/"),
+                    good.replacingOccurrences(of: "/\(tag)/", with: "/MAC-v1.0.0-beta001/"),
+                    good.replacingOccurrences(of: "/\(tag)/", with: "/mac-v1.0.0-BETA001/"),
+                    good.replacingOccurrences(of: "/\(name)", with: "/evict-1.0.0-beta001-macOS-universal.zip"),
+                    good.replacingOccurrences(of: "/\(name)", with: "/%45vict-1.0.0-beta001-macOS-universal.zip"),
                     good.replacingOccurrences(of: "mac-v", with: "win-v"), good + "?raw=true", good + "#fragment",
                     good.replacingOccurrences(of: "github.com/", with: "github.com:443/")] {
             XCTAssertFalse(MacReleasePolicy.isReleaseAssetURL(try XCTUnwrap(URL(string: bad)), tag: tag, assetName: name), bad)
@@ -101,6 +116,38 @@ final class MacReleaseCatalogTests: XCTestCase {
         XCTAssertTrue(MacReleasePolicy.permitsRedirect(URL(string: "https://release-assets.githubusercontent.com/github-production-release-asset/123?signature=abc")!, initialURL: initial))
         XCTAssertFalse(MacReleasePolicy.permitsRedirect(URL(string: "https://evil.example/payload")!, initialURL: initial))
         XCTAssertFalse(MacReleasePolicy.permitsRedirect(URL(string: "http://objects.githubusercontent.com/payload")!, initialURL: initial))
+    }
+
+    func testCatalogAcceptsASCIICaseChangesInOwnerAndRepository() throws {
+        for repository in ["krishnabhunia/evict-uninstaller", "krishnabhunia/Evict-Uninstaller",
+                           "KRISHNABHUNIA/EVICT-UNINSTALLER", "KrIsHnAbHuNiA/eViCt-uNiNsTaLlEr"] {
+            var release = releaseJSON("1.2.0-beta001")
+            var assets = release["assets"] as! [[String: Any]]
+            for index in assets.indices {
+                assets[index]["browser_download_url"] = (assets[index]["browser_download_url"] as! String)
+                    .replacingOccurrences(of: "/krishnabhunia/evict-uninstaller/", with: "/\(repository)/")
+            }
+            release["assets"] = assets
+            let catalog = try MacReleaseCatalog.decode(JSONSerialization.data(withJSONObject: [release]))
+            XCTAssertEqual(catalog.map(\.version.rawValue), ["1.2.0-beta001"], repository)
+            let result = try XCTUnwrap(catalog.first)
+            XCTAssertEqual(result.archive.url.absoluteString, assets[0]["browser_download_url"] as? String)
+            XCTAssertEqual(result.checksum.url.absoluteString, assets[1]["browser_download_url"] as? String)
+            XCTAssertEqual(result.pageURL.absoluteString,
+                           "https://github.com/krishnabhunia/Evict-Uninstaller/releases/tag/mac-v1.2.0-beta001")
+        }
+    }
+
+    func testCatalogRejectsChangedAssetOrChecksumFileCase() throws {
+        for index in 0...1 {
+            var release = releaseJSON("1.2.0")
+            var assets = release["assets"] as! [[String: Any]]
+            assets[index]["browser_download_url"] = (assets[index]["browser_download_url"] as! String)
+                .replacingOccurrences(of: "/Evict-", with: "/evict-")
+            release["assets"] = assets
+            let catalog = try MacReleaseCatalog.decode(JSONSerialization.data(withJSONObject: [release]))
+            XCTAssertTrue(catalog.isEmpty, "Asset \(index) changed file case")
+        }
     }
 
     private func catalog(_ versions: [String]) throws -> [MacRelease] {

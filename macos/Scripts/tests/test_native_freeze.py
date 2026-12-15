@@ -15,6 +15,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "scripts"))
 SPEC = importlib.util.spec_from_file_location("native_freeze_versioning", ROOT / "scripts/versioning.py")
 VERSIONING = importlib.util.module_from_spec(SPEC)
 sys.modules[SPEC.name] = VERSIONING

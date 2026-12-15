@@ -28,7 +28,7 @@ Since 13 Dec 2026 a push or pull request starts one run of **Evict Build & Relea
 
 | SrNo. | Part | What it does |
 |---|---|---|
-| 1 | `changes` | Reads the list of changed files (no checkout) and decides which platform's jobs run: Windows for `windows/**`, `scripts/**`; macOS for `macos/**`, `scripts/versioning.py`, `scripts/release_notes_check.py`; both for `.github/release-policy.json` and the workflow itself. A release tag `win-v…` runs Windows only. A run started by hand, or a list that cannot be read, runs both. |
+| 1 | `changes` | Reads the list of changed files (no checkout) and decides which platform's jobs run: Windows for `windows/**`, `scripts/**`; macOS for `macos/**`, `scripts/versioning.py`, `scripts/github_repository.py`, `scripts/release_notes_check.py`; both for `.github/release-policy.json` and the workflow itself. A release tag `win-v…` runs Windows only. A run started by hand, or a list that cannot be read, runs both. |
 | 2 | Windows jobs | Unchanged: `build` (main and tags), the beta jobs for pull requests, `mac-package`, `package`, `publish`, the two checks of the published files and the clean-up jobs. |
 | 3 | `macos-plan` → `macos-freeze` → `macos-build` → `macos-publish` | The native Mac release with its own `mac-v` version line, as before. `macos-cleanup-artifacts` then removes the two transfer copies of the run, because the release holds the Mac files. |
 | 4 | Order on `main` | The Windows `build` job starts after the Mac jobs of the same run have ended, whatever their result. Both write their version commit to `main`, and a Mac version released by the run can be packed into the Windows download of the same run. |
@@ -39,7 +39,7 @@ Since 13 Dec 2026 a push or pull request starts one run of **Evict Build & Relea
 | SrNo. | Release made by | Proof |
 |---|---|---|
 | 1 | The one pipeline (`windows.yml`) | The jobs `macos-plan`, `macos-freeze`, `macos-build` (with its build-and-verify step) and `macos-publish` of the run named in the release all succeeded, and the release and its files are not newer than the end of `macos-publish`. The result of the whole run is not asked for: a Windows job that fails later in the same run does not take the proof of a correctly built Mac release away. |
-| 2 | The separate macOS workflow (`mac-v1.2.0` and older) | Unchanged: the whole run succeeded, with its `build` and `publish` jobs. |
+| 2 | The separate macOS workflow (`mac-v1.2.1` and older) | Unchanged: the whole run succeeded, with its `build` and `publish` jobs. |
 
 All pull-request runs still queue behind each other (`evict-beta`), and all runs on `main` behind each other (`evict-stable`). The separate macOS workflow had one queue of its own for both; a Mac test version and a Mac release can now be worked on at the same time, as was already the case for Windows.
 

@@ -44,7 +44,8 @@ class OnePipelineTests(unittest.TestCase):
 
     def test_one_workflow_file_holds_the_jobs_of_both_platforms(self):
         self.assertEqual(sorted(path.name for path in WORKFLOWS.glob("*.y*ml")), ["windows.yml"])
-        self.assertEqual(self.jobs, ["changes"] + WINDOWS_JOBS + MAC_JOBS)
+        # verify-repository-case tests the repository-name gates on the workflow of the change itself (PR #50).
+        self.assertEqual(self.jobs, ["changes", "verify-repository-case"] + WINDOWS_JOBS + MAC_JOBS)
         # test_native_freeze.py reads the script of the last job to the end of the file.
         self.assertEqual(self.jobs[-1], "macos-cleanup-source")
 
@@ -101,7 +102,7 @@ class OnePipelineTests(unittest.TestCase):
                 self.assertIn("      - name: " + step + "\n", self.job(name))
         # The proof ends when the publishing job ended, not when the whole run ended.
         self.assertIn("jobs.find(job => job.name === 'macos-publish').completed_at", publish)
-        # Releases from the separate Mac workflow (mac-v1.2.0 and older) keep needing their whole successful run.
+        # Releases from the separate Mac workflow (mac-v1.2.1 and older) keep needing their whole successful run.
         self.assertIn("(!samePipeline && (nativeRun.status !== 'completed' || nativeRun.conclusion !== 'success'))", publish)
 
     def test_mac_transfer_copies_are_removed_only_after_publication(self):

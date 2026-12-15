@@ -17,7 +17,7 @@ from urllib.error import HTTPError
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from versioning import (Bump, CoreVersion, Git, GitHub, VersionError, affects_platform,
                         build_plan, bundle_intent, conventional_intent, generated_release_commit,
-                        highest_stable_tag, main, release_intent, retired_stable_reservation, source_version,
+                        highest_stable_tag, main, release_intent, release_test_request, retired_stable_reservation, source_version,
                         RETIRED_STABLE_RESERVATIONS, RETIRED_RESERVATION_MARKER,
                         sync_sources, update_changelog, write_outputs)
 
@@ -609,6 +609,22 @@ class ReleaseTestPlanTests(unittest.TestCase):
         self.assertEqual(plan["release_source_sha"], sha)
         self.assertEqual(plan["source_version"], "1.8.0")
 
+    def test_release_test_accepts_mixed_case_repository_metadata(self):
+        event, _ = self.request()
+        event["repository"]["full_name"] = "Fixtures/Repository"
+        event["pull_request"]["base"]["repo"]["full_name"] = "FIXTURES/repository"
+        event["pull_request"]["head"]["repo"]["full_name"] = "fixtures/RePoSiToRy"
+        self.assertEqual(release_test_request(event, "fIxTuReS/REPOSITORY", "windows", "beta"),
+                         ("beta", None))
+
+    def test_release_test_rejects_other_names_and_non_ascii_case_aliases(self):
+        event, _ = self.request()
+        for identity in ("other/repository", "fixtures/other", "fİxtures/repository", "fixtureſ/repository", None):
+            with self.subTest(identity=identity):
+                event["pull_request"]["head"]["repo"]["full_name"] = identity
+                with self.assertRaisesRegex(VersionError, "same-repository"):
+                    release_test_request(event, "fixtures/repository", "windows", "beta")
+
     def test_stable_directive_can_never_publish_a_stable_pr_release(self):
         event, _ = self.request("stable 1.10.0", source="1.10.0")
         with self.assertRaisesRegex(VersionError, "stable releases are published only from main"):
@@ -870,6 +886,26 @@ class RetiredReservationTests(unittest.TestCase):
         self.assertEqual(plan["published_floor"], "1.9.0")
         self.assertEqual(plan["release_floor"], "1.10.0")
 
+    def test_retired_reservation_survives_case_only_repository_rename(self):
+        self.api.repository = "FiXtUrEs/RePoSiToRy"
+        self.assertEqual(retired_stable_reservation(self.release, self.api.repository, "windows"),
+                         CoreVersion(1, 10, 0))
+        mixed_link = self.release["body"].replace("/fixtures/repository/", "/FIXTURES/Repository/")
+        self.assertEqual(retired_stable_reservation(dict(self.release, body=mixed_link),
+                                                  self.api.repository, "windows"), CoreVersion(1, 10, 0))
+        event = self.preview()
+        self.assertEqual(self.fixture.plan(mode="beta", event=event, api=self.api)["release_floor"], "1.10.0")
+
+    def test_retired_provenance_keeps_host_path_number_and_other_text_exact(self):
+        for old, new in (("github.com", "GitHub.com"), ("https://", "HTTPS://"),
+                         ("/pull/12", "/Pull/12"), ("/pull/12", "/pull/13"),
+                         ("/fixtures/repository/", "/fixtureſ/repository/"),
+                         ("/fixtures/repository/", "/fixtures/other/"),
+                         ("[PR #12]", "[PR #13]")):
+            with self.subTest(change=(old, new)), self.assertRaises(VersionError):
+                retired_stable_reservation(dict(self.release, body=self.release["body"].replace(old, new)),
+                                           "Fixtures/Repository", "windows")
+
     def test_main_feature_skips_preserved_historical_tag_and_publishes_stable(self):
         self.fixture.write("windows/src/new-option.cs", "merged feature\n")
         self.fixture.commit("feat: restart update check")
@@ -1091,6 +1127,73 @@ class Response(BytesIO):
 
 
 class MetadataTests(unittest.TestCase):
+    def test_repository_case_changes_in_pull_metadata_and_pagination_are_accepted(self):
+        sha = "a" * 40
+        calls = []
+        valid = pull("fix: repository rename")
+        valid["base"]["repo"]["full_name"] = "FIXTURES/RePoSiToRy"
+
+        def opener(request, timeout):
+            calls.append(request.full_url)
+            if len(calls) == 1:
+                return Response([], f'<https://api.github.com/repos/Fixtures/Repository/commits/{sha}/pulls?page=2>; rel="next"')
+            return Response([valid])
+
+        self.assertEqual(GitHub("fixtures/repository", opener=opener).merged_pull_requests(sha), [valid])
+        self.assertEqual(len(calls), 2)
+
+    def test_release_pagination_accepts_mixed_case_owner_and_repository(self):
+        calls = []
+
+        def opener(request, timeout):
+            calls.append(request.full_url)
+            if len(calls) == 1:
+                return Response([], '<https://api.github.com/repos/FIXTURES/RePoSiToRy/releases?page=2>; rel="next"')
+            return Response([published("1.9.1")])
+
+        records = GitHub("Fixtures/Repository", opener=opener).published_stable_releases("windows")
+        self.assertEqual([record["tag_name"] for record in records], ["win-v1.9.1"])
+        self.assertEqual(len(calls), 2)
+
+    def test_pagination_folds_only_ascii_repository_letters(self):
+        sha = "a" * 40
+        for kind, suffix in (("pulls", f"/commits/{sha}/pulls"), ("releases", "/releases")):
+            original = "https://api.github.com/repos/fixtures/repository" + suffix + "?page=2"
+            changed_urls = [original.replace("api.github.com", "API.github.com"),
+                            original.replace("https://", "HTTPS://"),
+                            original.replace("/repos/", "/Repos/"),
+                            original.replace(suffix, suffix.upper()),
+                            original.replace("/fixtures/", "/other/"),
+                            original.replace("/repository/", "/other/"),
+                            original.replace("/fixtures/", "/fİxtures/"),
+                            original.replace("/fixtures/", "/fixtureſ/"),
+                            original + "#section"]
+            for url in changed_urls:
+                with self.subTest(kind=kind, url=url):
+                    calls = []
+
+                    def opener(request, timeout):
+                        calls.append(request.full_url)
+                        return Response([], f'<{url}>; rel="next"')
+
+                    api = GitHub("fixtures/repository", opener=opener)
+                    with self.assertRaisesRegex(VersionError, "untrusted"):
+                        if kind == "pulls":
+                            api.merged_pull_requests(sha)
+                        else:
+                            api.published_stable_releases("windows")
+                    self.assertEqual(len(calls), 1)
+
+    def test_merged_metadata_does_not_accept_other_or_non_ascii_repository_names(self):
+        pulls = []
+        for number, identity in enumerate(("fixtures/other", "other/repository", "fİxtures/repository",
+                                           "fixtureſ/repository", None), start=1):
+            item = pull("fix: unrelated", number=number)
+            item["base"]["repo"]["full_name"] = identity
+            pulls.append(item)
+        api = GitHub("fixtures/repository", opener=lambda request, timeout: Response(pulls))
+        self.assertEqual(api.merged_pull_requests("a" * 40), [])
+
     def test_paginated_metadata_filters_merged_main_and_deduplicates(self):
         sha = "a" * 40
         calls = []
