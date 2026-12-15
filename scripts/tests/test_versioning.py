@@ -201,7 +201,9 @@ class IntentTests(unittest.TestCase):
             self.assertFalse(affects_platform([path], "windows"))
             self.assertTrue(affects_platform([path], "macos"))
         self.assertFalse(affects_platform(["windows/src/app.cs"], "macos"))
-        self.assertFalse(affects_platform([".github/workflows/windows.yml"], "macos"))
+        # One pipeline (13 Dec 2026): windows.yml holds the jobs of both platforms, so it is delivery code for both.
+        for platform in ("windows", "macos"):
+            self.assertTrue(affects_platform([".github/workflows/windows.yml"], platform))
         for platform in ("windows", "macos"):
             self.assertTrue(affects_platform(["scripts/versioning.py"], platform))
             self.assertFalse(affects_platform(["macos/README.md", "macos/Tests/EvictKitTests/New.swift"], platform))

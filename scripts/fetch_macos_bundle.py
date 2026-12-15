@@ -41,6 +41,16 @@ MANAGED_FILES = frozenset((
 ))
 
 
+# Until 13 Dec 2026 native Mac releases came from their own workflow; a successful run of it is their proof.
+NATIVE_WORKFLOW = ".github/workflows/macos.yml"
+# One pipeline since then: the macos-* jobs of the suite workflow make the native Mac release. Its proof is those
+# jobs, not the result of the whole run - a Windows job that fails later in the same run cannot take the proof of a
+# correctly built and published Mac release away, and the Windows jobs of that same run can reuse the release.
+SUITE_WORKFLOW = ".github/workflows/windows.yml"
+NATIVE_BUILD_STEP = "Build and verify Apple Silicon and Intel application"
+PIPELINE_JOBS = {"macos-plan": [], "macos-freeze": [], "macos-build": [NATIVE_BUILD_STEP], "macos-publish": []}
+
+
 class ReleaseUnavailable(RuntimeError):
     """A matching, completed native release may still be publishing in parallel."""
 
@@ -202,24 +212,36 @@ class GitHub:
             if not self.native_source_matches(source, original):
                 raise RuntimeError("Native release source differs from its verified original application source")
             runs = [self.get("/actions/runs/" + match[2])]
-            workflow = ".github/workflows/macos.yml"
+            workflows = (NATIVE_WORKFLOW, SUITE_WORKFLOW)
         else:
             original = self.event_source(source)
             runs = self.collection("/actions/workflows/windows.yml/runs?head_sha=" + original + "&status=success", "workflow_runs")
-            workflow = ".github/workflows/windows.yml"
+            workflows = (SUITE_WORKFLOW,)
         for run in runs:
-            if (run.get("status") != "completed" or run.get("conclusion") != "success"
-                    or run.get("head_sha") != original or run.get("path") != workflow
+            pipeline = native and run.get("path") == SUITE_WORKFLOW
+            if (run.get("head_sha") != original or run.get("path") not in workflows
                     or run.get("event") not in ("push", "workflow_dispatch")
                     or not same_repository(run.get("repository", {}).get("full_name"), REPOSITORY)
                     or not same_repository(run.get("head_repository", {}).get("full_name"), REPOSITORY)
                     or not isinstance(run.get("id"), int) or isinstance(run.get("id"), bool) or run["id"] <= 0):
                 continue
+            if pipeline:
+                # The run may still be working on its Windows jobs, or one of them may have failed.
+                jobs = self.collection(f"/actions/runs/{run['id']}/jobs?filter=latest", "jobs")
+                if not all(self.job_succeeded(jobs, name, steps) for name, steps in PIPELINE_JOBS.items()):
+                    continue
+                until = next(job for job in jobs if job.get("name") == "macos-publish").get("completed_at")
+                if not timestamp(run.get("created_at")) <= timestamp(release.get("published_at")) <= timestamp(until):
+                    continue
+                # The proof ends when the publishing job ended; verify_release checks the assets against that time.
+                return {**run, "updated_at": until}
+            if run.get("status") != "completed" or run.get("conclusion") != "success":
+                continue
             if not timestamp(run.get("created_at")) <= timestamp(release.get("published_at")) <= timestamp(run.get("updated_at")):
                 continue
             jobs = self.collection(f"/actions/runs/{run['id']}/jobs?filter=latest", "jobs")
             expected = {
-                "build": ["Build and verify Apple Silicon and Intel application"], "publish": []
+                "build": [NATIVE_BUILD_STEP], "publish": []
             } if native else {
                 "mac-package": ["Build native universal macOS app", "Prove the app opens (launch test)"],
                 "verify-published-macos": ["Mount the downloaded image and verify native installation", "Prove the published app opens after a drag-install (launch test)"],
