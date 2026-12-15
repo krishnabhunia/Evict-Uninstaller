@@ -20,7 +20,7 @@ up to 1.3.3 update themselves from `releases/latest`.
 | 1 | Windows | `dotnet test tests/Evict.Core.Tests` · `build/publish.sh` or `build/publish.ps1` | [`.github/workflows/windows.yml`](.github/workflows/windows.yml) |
 | 2 | macOS | `swift test` · `Scripts/make-app.sh --universal` | [`.github/workflows/windows.yml`](.github/workflows/windows.yml) |
 
-**Evict Build & Release** is the single active workflow. Native Windows and macOS jobs build the same release source, then produce one combined installation download. Historical runs of the removed macOS workflow remain visible in Actions.
+**Evict Build & Release** is the single active workflow: a push or pull request starts one run. Its `changes` job decides which platform's jobs the change needs; the native Mac jobs are the `macos-*` jobs, and each platform keeps its own version line (`win-v`, `mac-v`). The Windows jobs produce the one combined installation download. See [docs/build-artifacts.md](docs/build-artifacts.md#one-pipeline). Historical runs of the removed macOS workflow remain visible in Actions.
 
 ## Automatic versioning and releases
 
