@@ -184,6 +184,75 @@ class NativeMetadataTests(unittest.TestCase):
 
 
 class VerifiedReleaseTests(unittest.TestCase):
+    def test_repository_case_is_accepted_through_native_release_verification(self):
+        variants = (
+            "krishnabhunia/evict-uninstaller", "krishnabhunia/Evict-Uninstaller",
+            "KrIsHnAbHuNiA/eViCt-UnInStAlLeR", "KRISHNABHUNIA/EVICT-UNINSTALLER",
+        )
+        for configured in variants:
+            for observed in variants:
+                with self.subTest(configured=configured, observed=observed), patch.object(bundle, "REPOSITORY", configured):
+                    value = release()[0]
+                    value["body"] = value["body"].replace(configured, observed)
+                    for asset in value["assets"]:
+                        asset["browser_download_url"] = asset["browser_download_url"].replace(configured, observed)
+                    api = FakeGitHub(value)
+                    for key in ("repository", "head_repository"):
+                        api.routes["/actions/runs/12345"][key]["full_name"] = observed
+                    self.assertEqual(RUN_ID, bundle.verify_release(value, EXPECTED, api)["run_id"])
+
+    def test_repository_case_is_accepted_for_legacy_run_provenance(self):
+        value = release("win-v4.1.2", native=False)[0]
+        api = FakeGitHub(value, native=False)
+        verified = api.routes["/actions/workflows/windows.yml/runs?head_sha=" + SOURCE + "&status=success&per_page=100&page=1"]["workflow_runs"][0]
+        verified["repository"]["full_name"] = "KrIsHnAbHuNiA/eViCt-UnInStAlLeR"
+        verified["head_repository"]["full_name"] = "KRISHNABHUNIA/EVICT-UNINSTALLER"
+        self.assertEqual(RUN_ID, bundle.verify_release(value, EXPECTED, api)["run_id"])
+
+    def test_run_repository_comparison_rejects_other_names_and_unicode_folding(self):
+        for key in ("repository", "head_repository"):
+            for name in (
+                "other/Evict-Uninstaller", "krishnabhunia/other", "krishnabhunia/Evict-Uninstaller/extra",
+                "Krishnabhunia/Evict-Uninstaller", "kriſhnabhunia/Evict-Uninstaller",
+                "krishnabhunia/Evıct-Uninstaller", "krishnabhunia/Evİct-Uninstaller", None,
+            ):
+                api = FakeGitHub()
+                api.routes["/actions/runs/12345"][key]["full_name"] = name
+                with self.subTest(key=key, name=name), self.assertRaises(bundle.ReleaseUnavailable):
+                    bundle.verify_release(api.release, EXPECTED, api)
+
+    def test_verification_run_url_keeps_host_path_and_run_identity_exact(self):
+        original = f"https://github.com/{bundle.REPOSITORY}/actions/runs/{RUN_ID}"
+        for url in (
+            original.replace("https://", "HTTPS://"), original.replace("github.com", "GITHUB.COM"),
+            original.replace("github.com", "github.com:443"), original.replace("github.com", "other.example"),
+            original.replace("/actions/", "/Actions/"), original.replace("/runs/", "/Runs/"),
+            original.replace("krishnabhunia", "Krishnabhunia"), original.replace("Evict-Uninstaller", "Evıct-Uninstaller"),
+            original.replace("krishnabhunia", "other"), original.replace("Evict-Uninstaller", "other"),
+            original + "?", original + "#", original + "/", original.replace(str(RUN_ID), "012345"),
+        ):
+            api = FakeGitHub()
+            api.release["body"] = api.release["body"].replace(original, url)
+            with self.subTest(url=url), self.assertRaisesRegex(RuntimeError, "unexpected repository"):
+                bundle.verify_release(api.release, EXPECTED, api)
+            self.assertNotIn("/actions/runs/12345", api.visited)
+
+    def test_native_asset_urls_keep_host_tag_and_filename_exact(self):
+        original = release()[0]["assets"][0]["browser_download_url"]
+        for url in (
+            original.replace("https://", "HTTPS://"), original.replace("github.com", "GITHUB.COM"),
+            original.replace("github.com", "github.com:443"), original.replace("github.com", "other.example"),
+            original.replace("krishnabhunia", "other"), original.replace("Evict-Uninstaller", "other"),
+            original.replace("krishnabhunia", "Krishnabhunia"), original.replace("Evict-Uninstaller", "Evıct-Uninstaller"),
+            original.replace("/releases/", "/Releases/"), original.replace("/download/", "/Download/"),
+            original.replace("/mac-v1.0.1/", "/mac-V1.0.1/"), original.replace("macOS-universal.dmg", "macos-universal.dmg"),
+            original + "?", original + "#", original + "/",
+        ):
+            value = release()[0]
+            value["assets"][0]["browser_download_url"] = url
+            with self.subTest(url=url), self.assertRaisesRegex(RuntimeError, "unexpected identity"):
+                bundle.expected_assets(value, "Evict-1.0.1-macOS-universal.dmg")
+
     def test_native_release_preferred_over_newer_windows_legacy(self):
         native = release()[0]
         legacy = release("win-v99.0.0", native=False)[0]

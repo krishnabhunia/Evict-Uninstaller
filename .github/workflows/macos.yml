@@ -4,10 +4,10 @@ on:
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, edited, labeled, unlabeled]
-    paths: ['macos/**', 'scripts/versioning.py', 'scripts/release_notes_check.py', '.github/release-policy.json', '.github/workflows/macos.yml']
+    paths: ['macos/**', 'scripts/versioning.py', 'scripts/github_repository.py', 'scripts/release_notes_check.py', '.github/release-policy.json', '.github/workflows/macos.yml']
   push:
     branches: [main]
-    paths: ['macos/**', 'scripts/versioning.py', 'scripts/release_notes_check.py', '.github/release-policy.json', '.github/workflows/macos.yml']
+    paths: ['macos/**', 'scripts/versioning.py', 'scripts/github_repository.py', 'scripts/release_notes_check.py', '.github/release-policy.json', '.github/workflows/macos.yml']
   workflow_dispatch:
 
 permissions:
@@ -36,10 +36,16 @@ jobs:
         uses: actions/github-script@v9
         with:
           script: |
+            // Fold only ASCII owner/repository letters; all other identities stay exact.
+            function sameRepository(left, right) {
+              const key = value => typeof value === 'string' && /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(value)
+                ? value.replace(/[A-Z]/g, letter => String.fromCharCode(letter.charCodeAt(0) + 32)) : null;
+              return key(left) !== null && key(left) === key(right);
+            }
             const pr = context.payload.pull_request;
             if (pr) {
               core.setOutput('sha', pr.head.sha);
-              core.setOutput('trusted', String(pr.head.repo.full_name === process.env.GITHUB_REPOSITORY && pr.user.type === 'User' && context.payload.sender?.type === 'User'));
+              core.setOutput('trusted', String(sameRepository(pr.head.repo.full_name, process.env.GITHUB_REPOSITORY) && pr.user.type === 'User' && context.payload.sender?.type === 'User'));
             } else {
               if (context.ref !== 'refs/heads/main') throw new Error('Stable releases require main.');
               const {data} = await github.rest.git.getRef({...context.repo, ref:'heads/main'});
@@ -99,6 +105,12 @@ jobs:
           EXPECTED_CORE: ${{ needs.plan.outputs.core_version }}
         with:
           script: |
+            // Fold only ASCII owner/repository letters; all other identities stay exact.
+            function sameRepository(left, right) {
+              const key = value => typeof value === 'string' && /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(value)
+                ? value.replace(/[A-Z]/g, letter => String.fromCharCode(letter.charCodeAt(0) + 32)) : null;
+              return key(left) !== null && key(left) === key(right);
+            }
             const fs = require('fs');
             const stat = fs.lstatSync('NativePlan/manifest.json');
             if (!stat.isFile() || stat.isSymbolicLink() || stat.size > 1000000) throw new Error('Unsafe version manifest.');
@@ -118,7 +130,7 @@ jobs:
             if (isBeta) {
               const {data: current} = await github.rest.pulls.get({...context.repo, pull_number: pr.number});
               if (current.state !== 'open' || current.head.sha !== source || current.base.ref !== 'main' ||
-                  pr.head.repo.full_name !== process.env.GITHUB_REPOSITORY || pr.user.type !== 'User' || context.payload.sender?.type !== 'User') throw new Error('PR changed or is not a trusted source.');
+                  !sameRepository(pr.head.repo.full_name, process.env.GITHUB_REPOSITORY) || pr.user.type !== 'User' || context.payload.sender?.type !== 'User') throw new Error('PR changed or is not a trusted source.');
             } else if (context.ref !== 'refs/heads/main' || main.object.sha !== source) throw new Error('Main advanced; rerun release planning.');
             const {data: original} = await github.rest.git.getCommit({...context.repo, commit_sha: source});
             const entries = [];
@@ -272,6 +284,12 @@ jobs:
           ORIGINAL_SOURCE: ${{ needs.plan.outputs.source_sha }}
         with:
           script: |
+            // Fold only ASCII owner/repository letters; all other identities stay exact.
+            function sameRepository(left, right) {
+              const key = value => typeof value === 'string' && /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(value)
+                ? value.replace(/[A-Z]/g, letter => String.fromCharCode(letter.charCodeAt(0) + 32)) : null;
+              return key(left) !== null && key(left) === key(right);
+            }
             const fs = require('fs'), crypto = require('crypto');
             const version = process.env.RELEASE_VERSION, source = process.env.RELEASE_SOURCE, original = process.env.ORIGINAL_SOURCE;
             const beta = Boolean(context.payload.pull_request), tag = 'mac-v' + version;
@@ -279,7 +297,7 @@ jobs:
             if (beta) {
               const pr = context.payload.pull_request;
               const {data: live} = await github.rest.pulls.get({...context.repo, pull_number:pr.number});
-              if (live.state !== 'open' || live.head.sha !== original || pr.head.repo.full_name !== process.env.GITHUB_REPOSITORY) throw new Error('PR advanced during build.');
+              if (live.state !== 'open' || live.head.sha !== original || !sameRepository(pr.head.repo.full_name, process.env.GITHUB_REPOSITORY)) throw new Error('PR advanced during build.');
             } else {
               if (context.ref !== 'refs/heads/main') throw new Error('Stable publication requires main.');
               const {data: comparison} = await github.rest.repos.compareCommits({...context.repo, base:source, head:'main'});

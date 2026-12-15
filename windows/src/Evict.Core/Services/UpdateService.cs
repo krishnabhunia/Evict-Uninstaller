@@ -47,7 +47,7 @@ public static class UpdateChecker
     // GitHub pagination uses this permanent repository identity after /repos redirects.
     public const string RepositoryId = "1372964211";
     /// <summary>Renamed from "evict" when the macOS app moved into the same repository (GitHub redirects the old name).</summary>
-    public const string RepoName = "evict-uninstaller";
+    public const string RepoName = "Evict-Uninstaller";
     public static string RepoUrl => $"https://github.com/{RepoOwner}/{RepoName}";
     public static string ReleasesUrl => RepoUrl + "/releases";
     public static string LatestApiUrl => $"https://api.github.com/repos/{RepoOwner}/{RepoName}/releases/latest";
@@ -392,12 +392,35 @@ public sealed class UpdateService
             var link = Regex.Match(part, @"<([^>]+)>");
             if (!link.Success || !Uri.TryCreate(link.Groups[1].Value, UriKind.Absolute, out var uri)
                 || uri.Scheme != Uri.UriSchemeHttps || uri.Host != "api.github.com" || !uri.IsDefaultPort
-                || (uri.AbsolutePath != $"/repos/{UpdateChecker.RepoOwner}/{UpdateChecker.RepoName}/releases"
-                    && uri.AbsolutePath != $"/repositories/{UpdateChecker.RepositoryId}/releases"))
+                || !IsReleaseListLocation(link.Groups[1].Value))
                 throw new InvalidDataException("GitHub returned an invalid release-list page link.");
             return uri.AbsoluteUri;
         }
         return null;
+    }
+
+    private static bool IsReleaseListLocation(string location)
+    {
+        // Inspect the original spelling: Uri normalizes host case and dot segments.
+        // Only the owner/repository names may change ASCII letter case.
+        const string origin = "https://api.github.com";
+        if (!location.StartsWith(origin + "/", StringComparison.Ordinal) || location.Contains('#')) return false;
+        var query = location.IndexOf('?');
+        var path = location[origin.Length..(query < 0 ? location.Length : query)];
+        if (path == $"/repositories/{UpdateChecker.RepositoryId}/releases") return true;
+        var parts = path.Split('/');
+        return parts.Length == 5 && parts[0] == "" && parts[1] == "repos"
+            && SameRepositoryName(parts[2], UpdateChecker.RepoOwner)
+            && SameRepositoryName(parts[3], UpdateChecker.RepoName) && parts[4] == "releases";
+    }
+
+    private static bool SameRepositoryName(string actual, string expected)
+    {
+        static char Fold(char value) => value is >= 'A' and <= 'Z' ? (char)(value + ('a' - 'A')) : value;
+        if (actual.Length != expected.Length) return false;
+        for (var i = 0; i < actual.Length; i++)
+            if (Fold(actual[i]) != Fold(expected[i])) return false;
+        return true;
     }
 
     // ───────────────────────────── download ─────────────────────────────
