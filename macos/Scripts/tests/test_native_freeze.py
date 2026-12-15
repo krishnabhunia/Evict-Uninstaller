@@ -113,17 +113,24 @@ class NativeFreezeTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.directory = Path(self.temp.name)
+        # One pipeline (13 Dec 2026): the native Mac jobs are the macos-* jobs of .github/workflows/windows.yml.
+        # A frozen beta source carries main's workflow tree, so while the pull request that folds the two workflows
+        # together is open its beta build still finds the separate macos.yml with the unprefixed job names.
         workflow_path = ROOT / ".github/workflows/macos.yml"
+        self.prefix = ""
         if not workflow_path.exists():
-            # On the first PR introducing this workflow, the frozen beta source deliberately
+            workflow_path = ROOT / ".github/workflows/windows.yml"
+            self.prefix = "macos-"
+        workflow = workflow_path.read_text(encoding="utf-8")
+        if f"\n  {self.prefix}freeze:\n" not in workflow:
+            # On the first PR introducing these jobs, the frozen beta source deliberately
             # restores main's older workflow tree. The plan job already ran these tests on
             # the PR source before that replacement; the build job must not restore PR CI code.
             subject = subprocess.check_output(["git", "log", "-1", "--format=%s"], cwd=ROOT, text=True).strip()
             if subject.startswith("macOS beta "):
                 self.skipTest("Frozen beta source excludes the new workflow; the plan job already tested its freeze script")
-        workflow = workflow_path.read_text(encoding="utf-8")
         self.workflow = workflow
-        self.freeze_job = workflow.split("\n  freeze:\n", 1)[1].split("\n  build:\n", 1)[0]
+        self.freeze_job = workflow.split(f"\n  {self.prefix}freeze:\n", 1)[1].split(f"\n  {self.prefix}build:\n", 1)[0]
         marker = "      - name: Validate and freeze native metadata\n"
         step = self.freeze_job.split(marker, 1)[1]
         source = step.split("          script: |\n", 1)[1]
@@ -261,7 +268,8 @@ class NativeFreezeTests(unittest.TestCase):
         self.assertNotIn("spawnSync", self.freeze_script)
 
     def run_cleanup(self, ref, *, sha=SOURCE, missing=False, missing_on_delete=False, current_attempt=2):
-        job = self.workflow.split("\n  cleanup-source:\n", 1)[1]
+        # cleanup-source is the last job of the file, so its script runs to the end of the file.
+        job = self.workflow.split(f"\n  {self.prefix}cleanup-source:\n", 1)[1]
         source = job.split("          script: |\n", 1)[1]
         script = "\n".join(line[12:] if line else "" for line in source.splitlines())
         (self.directory / "cleanup.js").write_text(script, encoding="utf-8")
@@ -274,11 +282,11 @@ class NativeFreezeTests(unittest.TestCase):
         return json.loads(result.stdout)
 
     def test_plan_artifact_identity_is_captured_for_failed_job_retries(self):
-        plan_job = self.workflow.split("\n  plan:\n", 1)[1].split("\n  # API-only", 1)[0]
-        build_job = self.workflow.split("\n  build:\n", 1)[1].split("\n  publish:\n", 1)[0]
+        plan_job = self.workflow.split(f"\n  {self.prefix}plan:\n", 1)[1].split("\n  # API-only", 1)[0]
+        build_job = self.workflow.split(f"\n  {self.prefix}build:\n", 1)[1].split(f"\n  {self.prefix}publish:\n", 1)[0]
         self.assertIn("artifact: ${{ steps.artifact.outputs.name }}", plan_job)
         for consumer in (self.freeze_job, build_job):
-            self.assertIn("name: ${{ needs.plan.outputs.artifact }}", consumer)
+            self.assertIn("name: ${{ needs." + self.prefix + "plan.outputs.artifact }}", consumer)
             self.assertNotIn("name: macos-plan-${{ github.run_id }}-${{ github.run_attempt }}", consumer)
 
     def test_cleanup_accepts_original_attempt_after_failed_job_retry(self):
@@ -308,10 +316,10 @@ class NativeFreezeTests(unittest.TestCase):
         self.assertFalse(changed["deletes"])
 
     def test_failed_build_or_publication_retains_frozen_source(self):
-        job = self.workflow.split("\n  cleanup-source:\n", 1)[1]
+        job = self.workflow.split(f"\n  {self.prefix}cleanup-source:\n", 1)[1]
         condition = next(line for line in job.splitlines() if line.strip().startswith("if:"))
-        self.assertIn("needs.build.result == 'success'", condition)
-        self.assertIn("needs.publish.result == 'success'", condition)
+        self.assertIn(f"needs.{self.prefix}build.result == 'success'", condition)
+        self.assertIn(f"needs.{self.prefix}publish.result == 'success'", condition)
 
 
 if __name__ == "__main__":
