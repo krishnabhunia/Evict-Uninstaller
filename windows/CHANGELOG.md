@@ -1,5 +1,14 @@
 # Changelog
 
+## 4.3.2 — 2026-12-15
+
+<!-- Evict automatic release; base: win-v4.3.1 -->
+
+- Claude : CI: one pipeline - the Mac workflow becomes jobs of Evict Build & Release (#47)
+- Windows and Mac builds now run in one pipeline: one run for each push and pull request.
+- A Mac release is proven by its own Mac build jobs, so a later Windows failure in the same run cannot block it.
+- Nothing changes inside the apps; this version proves the new pipeline end to end.
+
 ## 4.3.1 — 2026-12-15
 
 <!-- Evict automatic release; base: win-v4.3.0 -->
