@@ -24,7 +24,12 @@ HISTORICAL = "cd62afeedd2838cfa1dda814ed8c6b9369e794ed"
 
 
 def job_script(platform, job, step=None):
-    text = (ROOT / f".github/workflows/{platform}.yml").read_text(encoding="utf-8")
+    path = ROOT / f".github/workflows/{platform}.yml"
+    if platform == "macos" and not path.exists():
+        # One pipeline: the native Mac jobs are the macos-* jobs of windows.yml. Only the frozen beta source of the
+        # pull request that folded macos.yml into it still carries main's separate macos.yml.
+        path, job = ROOT / ".github/workflows/windows.yml", "macos-" + job
+    text = path.read_text(encoding="utf-8")
     block = text.split(f"\n  {job}:\n", 1)[1]
     block = re.split(r"\n  [A-Za-z0-9_-]+:\n", block, maxsplit=1)[0]
     if step:
