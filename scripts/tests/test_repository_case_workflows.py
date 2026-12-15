@@ -23,12 +23,13 @@ NATIVE = "c" * 40
 HISTORICAL = "cd62afeedd2838cfa1dda814ed8c6b9369e794ed"
 
 
-# One pipeline: the native Mac jobs are the macos-* jobs of windows.yml (macos.yml was folded into it).
-WORKFLOW = ".github/workflows/windows.yml"
-
-
 def job_script(platform, job, step=None):
-    text = (ROOT / WORKFLOW).read_text(encoding="utf-8")
+    path = ROOT / f".github/workflows/{platform}.yml"
+    if platform == "macos" and not path.exists():
+        # One pipeline: the native Mac jobs are the macos-* jobs of windows.yml. Only the frozen beta source of the
+        # pull request that folded macos.yml into it still carries main's separate macos.yml.
+        path, job = ROOT / ".github/workflows/windows.yml", "macos-" + job
+    text = path.read_text(encoding="utf-8")
     block = text.split(f"\n  {job}:\n", 1)[1]
     block = re.split(r"\n  [A-Za-z0-9_-]+:\n", block, maxsplit=1)[0]
     if step:
@@ -179,7 +180,7 @@ class WorkflowRepositoryCaseTests(unittest.TestCase):
         self.assertIn("exact reviewed provenance", result["error"])
 
     def test_prepare_and_macos_plan_accept_mixed_case(self):
-        for platform, job, step in (("windows", "prepare-beta", None), ("macos", "macos-plan", "Select current platform source")):
+        for platform, job, step in (("windows", "prepare-beta", None), ("macos", "plan", "Select current platform source")):
             with self.subTest(platform=platform):
                 fixture = self.fixture("prepare", job_script(platform, job, step))
                 result = self.run_script(fixture)
@@ -192,7 +193,7 @@ class WorkflowRepositoryCaseTests(unittest.TestCase):
 
     def test_macos_plan_does_not_trust_fork_or_unicode_name(self):
         for repo in ("someone/Evict-Uninstaller", "Krishnabhunia/Evict-Uninstaller"):
-            fixture = self.fixture("plan", job_script("macos", "macos-plan", "Select current platform source"))
+            fixture = self.fixture("plan", job_script("macos", "plan", "Select current platform source"))
             fixture["context"]["payload"]["pull_request"]["head"]["repo"]["full_name"] = repo
             result = self.run_script(fixture)
             self.assertTrue(result["ok"], result)
@@ -214,7 +215,7 @@ class WorkflowRepositoryCaseTests(unittest.TestCase):
                 self.assertNotEqual(self.run_script(fixture).get("error"), expected)
 
     def test_macos_freeze_and_publish_pass_mixed_case_trust_gates(self):
-        for job, mode, expected in (("macos-freeze", "mac_freeze", "TRUSTED_MAC_FREEZE"), ("macos-publish", "mac_publish", "TRUSTED_MAC_PUBLISH")):
+        for job, mode, expected in (("freeze", "mac_freeze", "TRUSTED_MAC_FREEZE"), ("publish", "mac_publish", "TRUSTED_MAC_PUBLISH")):
             with self.subTest(job=job):
                 fixture = self.fixture(mode, job_script("macos", job))
                 fixture["env"].update(EXPECTED_SOURCE=HEAD, EXPECTED_VERSION="1.3.0-beta001", EXPECTED_CORE="1.3.0",
