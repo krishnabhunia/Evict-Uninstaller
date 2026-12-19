@@ -223,7 +223,9 @@ public sealed partial class SoftwareUpdaterViewModel
         SelectedTab = "Updates";
         if (target is null)
         {
-            StatusText = "No eligible update was found for this package and source. It may already be current, unavailable or excluded.";
+            StatusText = Exclusions.Any(e => e.Matches(entry.PackageId, entry.Source))
+                ? "To retry, open Excluded software and choose Restore selected."
+                : "No eligible update was found for this package and source. It may already be current, unavailable or excluded.";
             return;
         }
         foreach (var item in Items) item.IsSelected = ReferenceEquals(item, target);

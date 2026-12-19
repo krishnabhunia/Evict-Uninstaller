@@ -47,6 +47,9 @@ public sealed class AppSettings
     /// <summary>How many software package upgrades run at the same time (1–6).</summary>
     public int ParallelUpdates { get; set; } = 3;
 
+    /// <summary>Automatically exclude a package when its update finishes with a confirmed failure.</summary>
+    public bool AutoExcludeFailedUpdates { get; set; } = true;
+
     /// <summary>Packages hidden from Software Updater until explicitly restored.</summary>
     public List<SoftwareUpdateExclusion> SoftwareUpdateExclusions { get; set; } = new();
 
@@ -133,6 +136,22 @@ public sealed class SettingsStore
     }
 
     public void Save() => TrySave();
+
+    /// <summary>Publish the exclusion preferences together, retaining the previous values on a write failure.</summary>
+    public bool TrySaveUpdateExclusions(List<SoftwareUpdateExclusion> exclusions, bool autoExclude)
+    {
+        lock (_gate)
+        {
+            var previous = Current.SoftwareUpdateExclusions;
+            var wasAutomatic = Current.AutoExcludeFailedUpdates;
+            Current.SoftwareUpdateExclusions = exclusions;
+            Current.AutoExcludeFailedUpdates = autoExclude;
+            if (TrySave()) return true;
+            Current.SoftwareUpdateExclusions = previous;
+            Current.AutoExcludeFailedUpdates = wasAutomatic;
+            return false;
+        }
+    }
 
     /// <summary>Publishes complete settings atomically; a failed write leaves the previous file intact.</summary>
     public bool TrySave()

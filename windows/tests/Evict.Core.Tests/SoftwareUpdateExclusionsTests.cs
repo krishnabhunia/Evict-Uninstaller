@@ -60,6 +60,66 @@ public sealed class SoftwareUpdateExclusionsTests
     }
 
     [Fact]
+    public void OnlyFinalFailuresFromTheCurrentBatchAreExcluded()
+    {
+        var batch = Enum.GetValues<SoftwareUpdateOutcome>()
+            .Select(outcome => (Package(outcome.ToString()), outcome));
+        var added = Assert.Single(SoftwareUpdateExclusion.AddFailures([], batch));
+        Assert.Equal("Failed", added.Id);
+        Assert.True(added.AutoExcluded);
+        Assert.Equal("Update failed", added.Reason);
+    }
+
+    [Fact]
+    public void AllFailedBatchPreservesManualEntriesAndDeduplicatesByPackageAndSource()
+    {
+        var manual = SoftwareUpdateExclusion.Add([], [Package()]);
+        var failed = new[] { Package(), Package(source: "scoop"), Package(source: " SCOOP "),
+            Package("Other.App", "chocolatey"), Package("Other.App", "msstore") };
+        var result = SoftwareUpdateExclusion.AddFailures(manual, failed.Select(p => (p, SoftwareUpdateOutcome.Failed)));
+
+        Assert.Single(manual);
+        Assert.Equal(4, result.Count);
+        Assert.Same(manual[0], result[0]);
+        Assert.False(result[0].AutoExcluded);
+        Assert.Equal("Manual", result[0].Reason);
+        Assert.All(result.Skip(1), e => Assert.True(e.AutoExcluded));
+        Assert.Empty(SoftwareUpdateExclusion.Visible(failed, result));
+        Assert.Single(SoftwareUpdateExclusion.Visible([Package(source: "msstore")], result));
+    }
+
+    [Fact]
+    public void AutoExclusionSurvivesRestartAndRestoringDoesNotReplayOldFailures()
+    {
+        var settings = new AppSettings
+        {
+            SoftwareUpdateExclusions = SoftwareUpdateExclusion.AddFailures([],
+                [(Package(source: ""), SoftwareUpdateOutcome.Failed)])
+        };
+        var loaded = JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(settings))!;
+        var exclusion = Assert.Single(loaded.SoftwareUpdateExclusions);
+        Assert.True(exclusion.AutoExcluded);
+        var later = Package(source: null, version: "3.0");
+        Assert.Empty(SoftwareUpdateExclusion.Visible([later], loaded.SoftwareUpdateExclusions));
+        Assert.Single(SoftwareUpdateExclusion.Visible([Package()], loaded.SoftwareUpdateExclusions));
+
+        loaded.SoftwareUpdateExclusions.Remove(exclusion);
+        var next = SoftwareUpdateExclusion.AddFailures(loaded.SoftwareUpdateExclusions,
+            [(later, SoftwareUpdateOutcome.Updated)]);
+        Assert.Same(later, Assert.Single(SoftwareUpdateExclusion.Visible([later], next)));
+    }
+
+    [Fact]
+    public void OlderManualEntriesStayManualAndAutomaticExclusionStartsEnabled()
+    {
+        var settings = JsonSerializer.Deserialize<AppSettings>("""
+            {"SoftwareUpdateExclusions":[{"Id":"Example.App","Name":"Example","Source":"winget"}]}
+            """)!;
+        Assert.True(settings.AutoExcludeFailedUpdates);
+        Assert.False(Assert.Single(settings.SoftwareUpdateExclusions).AutoExcluded);
+    }
+
+    [Fact]
     public void OlderSettingsStartWithoutExclusions()
     {
         var settings = JsonSerializer.Deserialize<AppSettings>("{\"ParallelUpdates\":2}")!;

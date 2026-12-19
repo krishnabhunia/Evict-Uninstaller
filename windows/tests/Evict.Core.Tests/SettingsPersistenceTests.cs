@@ -67,6 +67,25 @@ public sealed class SettingsPersistenceTests : IDisposable
     }
 
     [Fact]
+    public void ExclusionWriteFailureKeepsBothPreferencesInMemoryAndOnDisk()
+    {
+        var original = new SettingsStore(() => SettingsPath);
+        Assert.True(original.TrySaveUpdateExclusions([new("First", "First", "scoop")], false));
+        var failing = new SettingsStore(() => SettingsPath, (_, _) => throw new IOException("Disk unavailable."));
+        failing.Load();
+        var prior = failing.Current.SoftwareUpdateExclusions;
+        Assert.False(failing.Current.AutoExcludeFailedUpdates);
+        Assert.False(failing.TrySaveUpdateExclusions([new("Second", "Second", "winget") { AutoExcluded = true }], true));
+        Assert.Same(prior, failing.Current.SoftwareUpdateExclusions);
+        Assert.False(failing.Current.AutoExcludeFailedUpdates);
+
+        var reloaded = new SettingsStore(() => SettingsPath);
+        reloaded.Load();
+        Assert.False(reloaded.Current.AutoExcludeFailedUpdates);
+        Assert.Equal("First", Assert.Single(reloaded.Current.SoftwareUpdateExclusions).Id);
+    }
+
+    [Fact]
     public void FailedFirstPublicationDoesNotLeaveAPartialSettingsFile()
     {
         var store = new SettingsStore(() => SettingsPath, (_, _) => throw new IOException("Disk unavailable."));

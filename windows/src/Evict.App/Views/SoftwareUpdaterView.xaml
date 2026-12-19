@@ -194,13 +194,20 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-                <WrapPanel Grid.ColumnSpan="2" Margin="0,0,0,10">
-                    <Button Style="{StaticResource Button.Secondary}" Content="Select All" Command="{Binding SelectAllCommand}" Margin="0,0,8,4" />
-                    <Button Style="{StaticResource Button.Secondary}" Content="Select None" Command="{Binding SelectNoneCommand}" Margin="0,0,8,4" />
-                    <Button Style="{StaticResource Button.Secondary}" Content="Exclude selected" Command="{Binding ExcludeSelectedCommand}" Margin="0,0,8,4"
-                            ToolTip="Hide selected packages from this and future checks until restored." />
-                    <Button Style="{StaticResource Button.Secondary}" Content="{Binding ExclusionsLabel}" Command="{Binding ManageExclusionsCommand}" Margin="0,0,0,4" />
-                </WrapPanel>
+                <StackPanel Grid.ColumnSpan="2" Margin="0,0,0,10">
+                    <TextBlock Text="{Binding ExclusionError}" Foreground="{DynamicResource Brush.Warning}" TextWrapping="Wrap" Margin="0,0,0,6"
+                               Visibility="{Binding ExclusionError, Converter={StaticResource BoolToVis}}" />
+                    <WrapPanel>
+                        <Button Style="{StaticResource Button.Secondary}" Content="Select All" Command="{Binding SelectAllCommand}" Margin="0,0,8,4" />
+                        <Button Style="{StaticResource Button.Secondary}" Content="Select None" Command="{Binding SelectNoneCommand}" Margin="0,0,8,4" />
+                        <Button Style="{StaticResource Button.Secondary}" Content="Exclude selected" Command="{Binding ExcludeSelectedCommand}" Margin="0,0,8,4"
+                                ToolTip="Hide selected packages from this and future checks until restored." />
+                        <Button Style="{StaticResource Button.Secondary}" Content="{Binding ExclusionsLabel}" Command="{Binding ManageExclusionsCommand}" Margin="0,0,0,4"
+                                ToolTip="Manage automatic exclusions and restore excluded programs." />
+                        <TextBlock Text="{Binding AutoExclusionNote}" Style="{StaticResource Text.Caption}" Margin="10,0,0,4" VerticalAlignment="Center"
+                                   Visibility="{Binding AutoExclusionNote, Converter={StaticResource BoolToVis}}" />
+                    </WrapPanel>
+                </StackPanel>
                 <StackPanel Grid.Row="1" Orientation="Horizontal" VerticalAlignment="Center">
                     <TextBlock Text="Run" Style="{StaticResource Text.Caption}" VerticalAlignment="Center" Margin="0,0,6,0" />
                     <ComboBox ItemsSource="{Binding ParallelOptions}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding ParallelUpdates, Mode=TwoWay}" Width="130"

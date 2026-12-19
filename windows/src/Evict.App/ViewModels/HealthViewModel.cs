@@ -289,9 +289,10 @@ public sealed partial class HealthViewModel : ObservableObject, IActivatable
         {
             if (!_services.SoftwareUpdates.IsAvailable) { Tile("outdated").Set(0, "No package manager found (WinGet, Chocolatey or Scoop).", unavailable: true); return false; }
             var scan = await _services.SoftwareUpdates.GetUpgradesAsync(false, CancellationToken.None);
-            var pkgs = scan.Packages;
+            var pkgs = SoftwareUpdateExclusion.Visible(scan.Packages, s.SoftwareUpdateExclusions).ToList();
             if (scan.Error != null) { Tile("outdated").Set(0, scan.Error, unavailable: true); return false; }
-            var description = pkgs.Count == 0 ? "No three-part version updates found in checked sources."
+            var description = pkgs.Count == 0
+                ? (scan.Packages.Count == 0 ? "No updates found in the sources checked." : "All available updates are excluded.")
                 : string.Join(", ", pkgs.Take(4).Select(p => p.Name)) + (pkgs.Count > 4 ? $" and {pkgs.Count - 4} more" : "");
             if (scan.Warning != null) description += " Some sources could not be checked.";
             Tile("outdated").Set(pkgs.Count, description);

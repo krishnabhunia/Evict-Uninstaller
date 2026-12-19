@@ -9,7 +9,12 @@ namespace Evict.Core.Services;
 /// Software Updater backed by the Windows Package Manager (winget). Lists upgradable packages by
 /// parsing the fixed-width table "winget upgrade" prints, and upgrades them one at a time.
 /// </summary>
-public sealed record WingetUpgradeResult(bool Ok, string Message, bool OutcomeKnown = true);
+public sealed record WingetUpgradeResult(bool Ok, string Message, bool OutcomeKnown = true, bool Cancelled = false)
+{
+    // Installer and authentication cancellations from Windows or WinGet.
+    internal static bool IsInstallerCancellation(int exitCode) =>
+        unchecked((uint)exitCode) is 1602 or 1223 or 0x80070642 or 0x800704C7 or 0x8A150077 or 0x8A15010C;
+}
 
 public sealed class WingetService
 {
@@ -186,6 +191,7 @@ public sealed class WingetService
             var res = await _runCaptured(winget, args, ct, TimeSpan.FromMinutes(30), onLine).ConfigureAwait(false);
             var text = (res.StdOut + "\n" + res.StdErr);
             if (res.TimedOut) return new(false, "The update timed out. The installer result is unknown; check for updates again.", false);
+            if (WingetUpgradeResult.IsInstallerCancellation(res.ExitCode)) return new(false, "Cancelled.", Cancelled: true);
             // Installed but Windows must restart to finish: a success, not a failure (design SH1 "restart needed").
             if (IsRestartToFinish(res.ExitCode, text)) return new(true, RestartToFinishMessage);
             bool ok = res.ExitCode == 0;
