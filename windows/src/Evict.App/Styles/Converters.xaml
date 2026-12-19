@@ -14,7 +14,6 @@
     <conv:DateConverter x:Key="Date" />
     <conv:DateConverter x:Key="DateTime" Format="dd MMM yyyy HH:mm" />
     <conv:MaximizedMarginConverter x:Key="MaxMargin" />
-    <conv:BoolToBrushConverter x:Key="BoolToBrush" />
     <conv:MultiplyConverter x:Key="Multiply" />
     <conv:CountLabelConverter x:Key="CountLabel" />
 

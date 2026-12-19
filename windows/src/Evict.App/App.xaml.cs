@@ -33,6 +33,8 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        EventManager.RegisterClassHandler(typeof(Window), FrameworkElement.LoadedEvent,
+            new RoutedEventHandler((sender, _) => ApplyCaptionTheme((Window)sender)));
         if (SelfCleanupMode != null) { StartSelfCleanup(SelfCleanupMode); return; }
         // The window can be hidden in the tray, so the process lifetime is controlled explicitly.
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
@@ -169,18 +171,7 @@ public partial class App : Application
     private void StartSelfCleanup(CommandLineOptions options)
     {
         ShutdownMode = ShutdownMode.OnMainWindowClose;
-        var theme = "Light";
-        try
-        {
-            var file = System.IO.Path.Combine(AppPaths.DataRootPath, "settings.json");
-            if (System.IO.File.Exists(file))
-            {
-                using var doc = System.Text.Json.JsonDocument.Parse(System.IO.File.ReadAllText(file));
-                if (doc.RootElement.TryGetProperty("Theme", out var t) && t.GetString() is { } s) theme = s;
-            }
-        }
-        catch { /* default theme */ }
-        ApplyTheme(theme);
+        ApplyTheme(ReadStartupTheme());
         var window = new Views.SelfCleanupWindow { DataContext = new SelfCleanupViewModel(options.Portable) };
         MainWindow = window;
         window.Show();
@@ -201,12 +192,56 @@ public partial class App : Application
         catch (Exception ex) { Log.Error("Handling command line failed", ex); }
     }
 
+    // The splash has its own dispatcher and starts before services are created.
+    // Self-cleanup also needs the saved appearance without creating a settings store.
+    internal static string ReadStartupTheme()
+    {
+        try
+        {
+            var file = System.IO.Path.Combine(AppPaths.DataRootPath, "settings.json");
+            if (System.IO.File.Exists(file))
+            {
+                using var doc = System.Text.Json.JsonDocument.Parse(System.IO.File.ReadAllText(file));
+                if (doc.RootElement.TryGetProperty("Theme", out var t) &&
+                    string.Equals(t.GetString(), "Dark", StringComparison.OrdinalIgnoreCase)) return "Dark";
+            }
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException
+            or System.Text.Json.JsonException or InvalidOperationException) { }
+        return "Light";
+    }
+
     public static void ApplyTheme(string theme)
     {
         var name = string.Equals(theme, "Dark", StringComparison.OrdinalIgnoreCase) ? "Dark" : "Light";
         var dict = new ResourceDictionary { Source = new Uri($"pack://application:,,,/Themes/{name}.xaml", UriKind.Absolute) };
         var merged = Current.Resources.MergedDictionaries;
         if (merged.Count > 0) merged[0] = dict; else merged.Add(dict);
+        UiState.IsDark = name == "Dark";
+        foreach (Window window in Current.Windows) ApplyCaptionTheme(window);
+    }
+
+    // WPF resources do not color the non-client title bar of a standard dialog.
+    private static void ApplyCaptionTheme(Window window)
+    {
+        if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000) || Current?.Dispatcher != window.Dispatcher ||
+            window.WindowStyle == WindowStyle.None || SystemParameters.HighContrast) return;
+
+        var hwnd = new System.Windows.Interop.WindowInteropHelper(window).Handle;
+        if (hwnd == IntPtr.Zero) return;
+        const int immersiveDarkMode = 20, captionColor = 35, textColor = 36;
+        int dark = UiState.IsDark ? 1 : 0;
+        Evict.App.MainWindow.DwmSetWindowAttribute(hwnd, immersiveDarkMode, ref dark, sizeof(int));
+        SetColor(captionColor, "Brush.TitleBar.Background");
+        SetColor(textColor, "Brush.Text.Primary");
+
+        void SetColor(int attribute, string key)
+        {
+            if (window.TryFindResource(key) is not System.Windows.Media.SolidColorBrush brush) return;
+            var c = brush.Color;
+            int value = c.R | (c.G << 8) | (c.B << 16);
+            Evict.App.MainWindow.DwmSetWindowAttribute(hwnd, attribute, ref value, sizeof(int));
+        }
     }
 
     private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)

@@ -11,7 +11,7 @@
                      Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=150}" AutomationProperties.Name="Search programs" />
             <Button Style="{StaticResource Button.Secondary}" Command="{Binding RefreshCommand}" ToolTip="Reload the program list" Margin="8,0,0,0" Padding="10,6" MinHeight="32">
                 <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="&#xE72C;" Style="{StaticResource Icon}" FontSize="14" Foreground="{DynamicResource Brush.Text.Primary}" />
+                    <TextBlock Text="&#xE72C;" Style="{StaticResource Icon}" FontSize="14" />
                     <TextBlock Text="Refresh" Margin="7,0,0,0" />
                 </StackPanel>
             </Button>
@@ -36,7 +36,7 @@
                      Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=150}" AutomationProperties.Name="Search Store apps" />
             <Button Style="{StaticResource Button.Secondary}" Command="{Binding RefreshCommand}" ToolTip="Reload the app list" Margin="8,0,0,0" Padding="10,6" MinHeight="32">
                 <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="&#xE72C;" Style="{StaticResource Icon}" FontSize="14" Foreground="{DynamicResource Brush.Text.Primary}" />
+                    <TextBlock Text="&#xE72C;" Style="{StaticResource Icon}" FontSize="14" />
                     <TextBlock Text="Refresh" Margin="7,0,0,0" />
                 </StackPanel>
             </Button>
@@ -50,7 +50,7 @@
             <ToggleButton Style="{StaticResource Button.Chip}" IsChecked="{Binding ShowBuiltIn}" Content="Show built-in" Margin="8,0,0,0" MinHeight="32" />
             <Button Style="{StaticResource Button.Secondary}" Command="{Binding RefreshCommand}" ToolTip="Reload the extension list" Margin="8,0,0,0" Padding="10,6" MinHeight="32">
                 <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="&#xE72C;" Style="{StaticResource Icon}" FontSize="14" Foreground="{DynamicResource Brush.Text.Primary}" />
+                    <TextBlock Text="&#xE72C;" Style="{StaticResource Icon}" FontSize="14" />
                     <TextBlock Text="Refresh" Margin="7,0,0,0" />
                 </StackPanel>
             </Button>

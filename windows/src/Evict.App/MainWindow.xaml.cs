@@ -99,7 +99,6 @@ public partial class MainWindow : Window
         if (e.OldValue is SoftwareUpdaterViewModel previous) previous.IsListExpanded = false;
         if (e.NewValue is SoftwareUpdaterViewModel updates)
         {
-            RefreshThemeLabel();
             Navigation.SetBinding(VisibilityProperty, new Binding(nameof(SoftwareUpdaterViewModel.IsListExpanded))
             {
                 Source = updates, Converter = (IValueConverter)FindResource("InvBoolToVis"),
@@ -123,21 +122,6 @@ public partial class MainWindow : Window
             WindowChrome.SetWindowChrome(this, chrome);
         }
         chrome.CaptionHeight = height;
-    }
-
-    private void RefreshThemeLabel()
-    {
-        ThemeLabel.Text = App.Services.Settings.Current.Theme == "Dark" ? "Light mode" : "Dark mode";
-        System.Windows.Automation.AutomationProperties.SetName(ThemeButton, ThemeLabel.Text);
-    }
-
-    private void ToggleTheme(object sender, RoutedEventArgs e)
-    {
-        var settings = App.Services.Settings;
-        settings.Current.Theme = settings.Current.Theme == "Dark" ? "Light" : "Dark";
-        App.ApplyTheme(settings.Current.Theme);
-        settings.Save();
-        RefreshThemeLabel();
     }
 
     private void ToggleSidebar(object sender, RoutedEventArgs e)
@@ -252,7 +236,7 @@ public partial class MainWindow : Window
 
     // Windows 11 rounded corners for a WindowChrome window (harmless no-op on Windows 10).
     [DllImport("dwmapi.dll", PreserveSig = true)]
-    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
+    internal static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
 
     private void TryRoundCorners()
     {

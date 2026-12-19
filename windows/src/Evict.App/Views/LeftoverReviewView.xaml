@@ -17,7 +17,7 @@
         <WrapPanel Grid.Row="0" Margin="0,0,0,8">
             <StackPanel Orientation="Horizontal" Margin="0,0,16,4">
                 <Border Style="{StaticResource Pill}" Background="{DynamicResource Brush.Accent.Subtle}">
-                    <TextBlock Style="{StaticResource Pill.Text}" Foreground="{DynamicResource Brush.Accent}" Text="{Binding FileCount, Converter={StaticResource CountLabel}, ConverterParameter='file item|file items'}" />
+                    <TextBlock Style="{StaticResource Pill.Text}" Foreground="{DynamicResource Brush.Accent.Text}" Text="{Binding FileCount, Converter={StaticResource CountLabel}, ConverterParameter='file item|file items'}" />
                 </Border>
                 <Border Style="{StaticResource Pill}" Margin="6,0,0,0">
                     <TextBlock Style="{StaticResource Pill.Text}" Text="{Binding RegistryCount, Converter={StaticResource CountLabel}, ConverterParameter='registry item|registry items'}" />

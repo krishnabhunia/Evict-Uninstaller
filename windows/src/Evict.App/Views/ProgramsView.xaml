@@ -37,22 +37,22 @@
         <StackPanel Grid.Row="0" Margin="0,4,0,0">
             <WrapPanel>
                 <RadioButton Style="{StaticResource Button.Chip}" GroupName="ProgTabs" Margin="0,0,6,6" IsChecked="{Binding SelectedTab, Converter={StaticResource EqualsToBool}, ConverterParameter=All, Mode=TwoWay}">
-                    <StackPanel Orientation="Horizontal"><TextBlock Text="All" /><TextBlock Text="{Binding CountAll}" Margin="6,0,0,0" Opacity="0.7" /></StackPanel>
+                    <StackPanel Orientation="Horizontal"><TextBlock Text="All" /><TextBlock Text="{Binding CountAll}" Margin="6,0,0,0" /></StackPanel>
                 </RadioButton>
                 <RadioButton Style="{StaticResource Button.Chip}" GroupName="ProgTabs" Margin="0,0,6,6" IsChecked="{Binding SelectedTab, Converter={StaticResource EqualsToBool}, ConverterParameter=Recent, Mode=TwoWay}">
-                    <StackPanel Orientation="Horizontal"><TextBlock Text="Recently installed" /><TextBlock Text="{Binding CountRecent}" Margin="6,0,0,0" Opacity="0.7" /></StackPanel>
+                    <StackPanel Orientation="Horizontal"><TextBlock Text="Recently installed" /><TextBlock Text="{Binding CountRecent}" Margin="6,0,0,0" /></StackPanel>
                 </RadioButton>
                 <RadioButton Style="{StaticResource Button.Chip}" GroupName="ProgTabs" Margin="0,0,6,6" IsChecked="{Binding SelectedTab, Converter={StaticResource EqualsToBool}, ConverterParameter=Large, Mode=TwoWay}">
-                    <StackPanel Orientation="Horizontal"><TextBlock Text="Large" /><TextBlock Text="{Binding CountLarge}" Margin="6,0,0,0" Opacity="0.7" /></StackPanel>
+                    <StackPanel Orientation="Horizontal"><TextBlock Text="Large" /><TextBlock Text="{Binding CountLarge}" Margin="6,0,0,0" /></StackPanel>
                 </RadioButton>
                 <RadioButton Style="{StaticResource Button.Chip}" GroupName="ProgTabs" Margin="0,0,6,6" IsChecked="{Binding SelectedTab, Converter={StaticResource EqualsToBool}, ConverterParameter=Infrequent, Mode=TwoWay}">
-                    <StackPanel Orientation="Horizontal"><TextBlock Text="Rarely used" /><TextBlock Text="{Binding CountInfrequent}" Margin="6,0,0,0" Opacity="0.7" /></StackPanel>
+                    <StackPanel Orientation="Horizontal"><TextBlock Text="Rarely used" /><TextBlock Text="{Binding CountInfrequent}" Margin="6,0,0,0" /></StackPanel>
                 </RadioButton>
                 <RadioButton Style="{StaticResource Button.Chip}" GroupName="ProgTabs" Margin="0,0,6,6" IsChecked="{Binding SelectedTab, Converter={StaticResource EqualsToBool}, ConverterParameter=Bundleware, Mode=TwoWay}">
-                    <StackPanel Orientation="Horizontal"><TextBlock Text="Bundleware" /><TextBlock Text="{Binding CountBundleware}" Margin="6,0,0,0" Opacity="0.7" /></StackPanel>
+                    <StackPanel Orientation="Horizontal"><TextBlock Text="Bundleware" /><TextBlock Text="{Binding CountBundleware}" Margin="6,0,0,0" /></StackPanel>
                 </RadioButton>
                 <RadioButton Style="{StaticResource Button.Chip}" GroupName="ProgTabs" Margin="0,0,6,6" IsChecked="{Binding SelectedTab, Converter={StaticResource EqualsToBool}, ConverterParameter=Broken, Mode=TwoWay}">
-                    <StackPanel Orientation="Horizontal"><TextBlock Text="Problems" /><TextBlock Text="{Binding CountBroken}" Margin="6,0,0,0" Opacity="0.7" /></StackPanel>
+                    <StackPanel Orientation="Horizontal"><TextBlock Text="Problems" /><TextBlock Text="{Binding CountBroken}" Margin="6,0,0,0" /></StackPanel>
                 </RadioButton>
             </WrapPanel>
             <TextBlock Text="{Binding TabDescription}" Style="{StaticResource Text.Caption}" Margin="2,2,0,0" />
@@ -103,7 +103,7 @@
                                             </Grid.ColumnDefinitions>
                                             <Grid Width="30" Height="30" Margin="0,0,12,0" Loaded="OnIconLoaded">
                                                 <Border CornerRadius="6" Background="{DynamicResource Brush.Accent.Subtle}">
-                                                    <TextBlock Text="{Binding Initial}" FontWeight="Bold" FontSize="12" Foreground="{DynamicResource Brush.Accent}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                    <TextBlock Text="{Binding Initial}" FontWeight="Bold" FontSize="12" Foreground="{DynamicResource Brush.Accent.Text}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                                 </Border>
                                                 <Image Source="{Binding Icon}" Width="24" Height="24" RenderOptions.BitmapScalingMode="HighQuality">
                                                     <Image.Style>
@@ -130,11 +130,18 @@
                                                 </StackPanel>
                                                 <TextBlock Text="{Binding PublisherLine}" Style="{StaticResource Cell.Secondary}" FontSize="11.5" ToolTip="{Binding PublisherLine}" />
                                             </StackPanel>
-                                            <TextBlock Grid.Column="2" Text="{Binding StatusGlyph}" Style="{StaticResource Icon}" FontSize="13" Margin="8,0,4,0" ToolTip="{Binding StatusTooltip}"
+                                            <TextBlock Grid.Column="2" Text="{Binding StatusGlyph}" FontSize="13" Margin="8,0,4,0" ToolTip="{Binding StatusTooltip}"
                                                        Visibility="{Binding StatusGlyph, Converter={StaticResource BoolToVis}}">
-                                                <TextBlock.Foreground>
-                                                    <Binding Path="HasUninstallIssue" Converter="{StaticResource BoolToBrush}" ConverterParameter="Brush.Warning|Brush.Accent" />
-                                                </TextBlock.Foreground>
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock" BasedOn="{StaticResource Icon}">
+                                                        <Setter Property="Foreground" Value="{DynamicResource Brush.Accent.Text}" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding HasUninstallIssue}" Value="True">
+                                                                <Setter Property="Foreground" Value="{DynamicResource Brush.Warning}" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
                                             </TextBlock>
                                         </Grid>
                                     </DataTemplate>
@@ -167,8 +174,17 @@
                             <DataGridTemplateColumn Header="Last used" Width="110" SortMemberPath="LastUsedSort">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate DataType="{x:Type vm:ProgramItemViewModel}">
-                                        <TextBlock Text="{Binding LastUsedText}" Style="{StaticResource Cell.Secondary}"
-                                                   Foreground="{Binding LastUsedIsOld, Converter={StaticResource BoolToBrush}, ConverterParameter='Brush.Warning|Brush.Text.Secondary'}" />
+                                        <TextBlock Text="{Binding LastUsedText}">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock" BasedOn="{StaticResource Cell.Secondary}">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding LastUsedIsOld}" Value="True">
+                                                            <Setter Property="Foreground" Value="{DynamicResource Brush.Warning}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
@@ -213,7 +229,7 @@
                                         ToolTip="Close details" AutomationProperties.Name="Close details" />
                                 <Grid DockPanel.Dock="Left" Width="44" Height="44" Margin="0,0,12,0">
                                     <Border CornerRadius="10" Background="{DynamicResource Brush.Accent.Subtle}">
-                                        <TextBlock Text="{Binding Initial}" FontWeight="Bold" FontSize="18" Foreground="{DynamicResource Brush.Accent}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        <TextBlock Text="{Binding Initial}" FontWeight="Bold" FontSize="18" Foreground="{DynamicResource Brush.Accent.Text}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                     </Border>
                                     <Image Source="{Binding Icon}" Width="40" Height="40" RenderOptions.BitmapScalingMode="HighQuality">
                                         <Image.Style>
@@ -299,7 +315,7 @@
                             <Border Style="{StaticResource Divider}" Margin="0,0,0,14" />
                             <Button Style="{StaticResource Button.Danger}" HorizontalAlignment="Stretch" Command="{Binding DataContext.UninstallOneCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
                                 <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="&#xE74D;" Style="{StaticResource Icon}" FontSize="14" Foreground="{DynamicResource Brush.Text.OnAccent}" />
+                                    <TextBlock Text="&#xE74D;" Style="{StaticResource Icon}" FontSize="14" />
                                     <TextBlock Text="Uninstall" Margin="8,0,0,0" />
                                 </StackPanel>
                             </Button>
@@ -322,7 +338,7 @@
                     <Button DockPanel.Dock="Right" Style="{StaticResource Button.Danger}" Command="{Binding UninstallSelectedCommand}" MinWidth="180" Padding="16,8"
                             ToolTip="Uninstalls them one after another; leftovers are reviewed together at the end">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="&#xE74D;" Style="{StaticResource Icon}" FontSize="14" Foreground="{DynamicResource Brush.Text.OnAccent}" />
+                            <TextBlock Text="&#xE74D;" Style="{StaticResource Icon}" FontSize="14" />
                             <TextBlock Text="{Binding TrayButtonText}" Margin="8,0,0,0" />
                         </StackPanel>
                     </Button>

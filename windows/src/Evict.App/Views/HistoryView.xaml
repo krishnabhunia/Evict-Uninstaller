@@ -61,10 +61,8 @@
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="56" />
                                 </Grid.ColumnDefinitions>
-                                <Border Width="32" Height="32" CornerRadius="9" Margin="0,0,12,0"
-                                        Background="{Binding IsUpdate, Converter={StaticResource BoolToBrush}, ConverterParameter='Brush.Accent.Subtle|Brush.Danger.Subtle'}">
-                                    <TextBlock Text="{Binding Glyph}" Style="{StaticResource Icon}" FontSize="14"
-                                               Foreground="{Binding IsUpdate, Converter={StaticResource BoolToBrush}, ConverterParameter='Brush.Accent.Text|Brush.Danger.Text'}" />
+                                <Border Width="32" Height="32" CornerRadius="9" Margin="0,0,12,0" Style="{StaticResource Timeline.Badge}">
+                                    <TextBlock Text="{Binding Glyph}" Style="{StaticResource Icon}" FontSize="14" />
                                 </Border>
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                     <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />

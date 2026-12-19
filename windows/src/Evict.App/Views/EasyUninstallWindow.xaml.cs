@@ -216,16 +216,23 @@ public partial class EasyUninstallWindow : Window
             Topmost = true;
             IsHitTestVisible = false;
             Width = 44; Height = 44;
-            var accent = Application.Current.TryFindResource("Brush.Accent") as Brush ?? Brushes.RoyalBlue;
-            var danger = Application.Current.TryFindResource("Brush.Danger") as Brush ?? Brushes.Red;
             var g = new Grid();
-            g.Children.Add(new Ellipse { Stroke = accent, StrokeThickness = 3, Fill = new SolidColorBrush(Color.FromArgb(180, 255, 255, 255)) });
-            g.Children.Add(new Ellipse { Width = 22, Height = 22, Stroke = accent, StrokeThickness = 2 });
-            g.Children.Add(new Ellipse { Width = 7, Height = 7, Fill = danger });
-            g.Children.Add(new Rectangle { Width = 2, Height = 11, Fill = accent, VerticalAlignment = VerticalAlignment.Top });
-            g.Children.Add(new Rectangle { Width = 2, Height = 11, Fill = accent, VerticalAlignment = VerticalAlignment.Bottom });
-            g.Children.Add(new Rectangle { Width = 11, Height = 2, Fill = accent, HorizontalAlignment = HorizontalAlignment.Left });
-            g.Children.Add(new Rectangle { Width = 11, Height = 2, Fill = accent, HorizontalAlignment = HorizontalAlignment.Right });
+            var outer = new Ellipse { StrokeThickness = 3 };
+            outer.SetResourceReference(Shape.FillProperty, "Brush.Card.Background");
+            Add(outer, Shape.StrokeProperty);
+            Add(new Ellipse { Width = 22, Height = 22, StrokeThickness = 2 }, Shape.StrokeProperty);
+            Add(new Ellipse { Width = 7, Height = 7 }, Shape.FillProperty, "Brush.Danger");
+            Add(new Rectangle { Width = 2, Height = 11, VerticalAlignment = VerticalAlignment.Top }, Shape.FillProperty);
+            Add(new Rectangle { Width = 2, Height = 11, VerticalAlignment = VerticalAlignment.Bottom }, Shape.FillProperty);
+            Add(new Rectangle { Width = 11, Height = 2, HorizontalAlignment = HorizontalAlignment.Left }, Shape.FillProperty);
+            Add(new Rectangle { Width = 11, Height = 2, HorizontalAlignment = HorizontalAlignment.Right }, Shape.FillProperty);
+
+            void Add(Shape shape, DependencyProperty property, string key = "Brush.Accent")
+            {
+                shape.SetResourceReference(property, key);
+                g.Children.Add(shape);
+            }
+
             Content = g;
             SourceInitialized += (_, _) =>
             {

@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:controls="clr-namespace:Evict.App.Controls"
              xmlns:views="clr-namespace:Evict.App.Views"
              xmlns:vm="clr-namespace:Evict.App.ViewModels"
              mc:Ignorable="d"
@@ -94,7 +95,7 @@
                 <DataTrigger Binding="{Binding StatusKind}" Value="Review"><Setter Property="Foreground" Value="{DynamicResource Brush.Warning}"/></DataTrigger>
                 <DataTrigger Binding="{Binding StatusKind}" Value="Restart"><Setter Property="Foreground" Value="{DynamicResource Brush.Warning}"/></DataTrigger>
                 <DataTrigger Binding="{Binding StatusKind}" Value="Updated"><Setter Property="Foreground" Value="{DynamicResource Brush.Success}"/></DataTrigger>
-                <DataTrigger Binding="{Binding StatusKind}" Value="Updating"><Setter Property="Foreground" Value="{DynamicResource Brush.Accent.Text}"/></DataTrigger>
+                <DataTrigger Binding="{Binding StatusKind}" Value="Updating"><Setter Property="Foreground" Value="{DynamicResource Brush.Info}"/></DataTrigger>
             </Style.Triggers>
         </Style>
     </UserControl.Resources>
@@ -439,7 +440,7 @@
                     <Button Style="{StaticResource Button.Primary}" Command="{Binding UpdateSelectedCommand}" Padding="12,6" MinWidth="148"
                             Visibility="{Binding IsUpdating, Converter={StaticResource InvBoolToVis}}" AutomationProperties.Name="{Binding UpdateButtonText}">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="&#xE896;" Style="{StaticResource Icon}" FontSize="14" Foreground="{DynamicResource Brush.Text.OnAccent}" Margin="0,0,7,0"/>
+                            <TextBlock Text="&#xE896;" Style="{StaticResource Icon}" FontSize="14" Margin="0,0,7,0"/>
                             <TextBlock Text="{Binding UpdateButtonText}"/>
                         </StackPanel>
                     </Button>
@@ -482,6 +483,7 @@
                     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
                         <Button DockPanel.Dock="Right" Style="{StaticResource Updates.Quiet}" Content="&#xE711;" FontFamily="{StaticResource Font.Icons}"
                                 Command="{Binding ToggleOutputCommand}" AutomationProperties.Name="Close output"/>
+                        <controls:ThemePicker Compact="True" DockPanel.Dock="Right" Margin="0,0,6,0"/>
                         <TextBlock Style="{StaticResource Text.Section}" Text="Update manager output" VerticalAlignment="Center"/>
                     </DockPanel>
                     <TextBlock DockPanel.Dock="Top" Text="{Binding StatusText}" TextWrapping="Wrap" Style="{StaticResource Text.Caption}" Margin="0,0,0,8"/>

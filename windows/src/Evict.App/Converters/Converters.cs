@@ -102,18 +102,6 @@ public sealed class MaximizedMarginConverter : IValueConverter
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Binding.DoNothing;
 }
 
-/// <summary>Picks a brush resource by name from the current theme: ConverterParameter = "Success|Danger" chosen by truthiness.</summary>
-public sealed class BoolToBrushConverter : IValueConverter
-{
-    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
-    {
-        var parts = (parameter as string ?? "Brush.Success|Brush.Danger").Split('|');
-        var key = BoolToVisibilityConverter.Truthy(value) ? parts[0] : (parts.Length > 1 ? parts[1] : parts[0]);
-        return Application.Current.TryFindResource(key) as Brush ?? Brushes.Gray;
-    }
-    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Binding.DoNothing;
-}
-
 /// <summary>Health score (0–100) → arc geometry inside a 120×120 box with an 11px stroke (used by the score ring).</summary>
 public sealed class ScoreArcConverter : IValueConverter
 {
@@ -134,15 +122,16 @@ public sealed class ScoreArcConverter : IValueConverter
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Binding.DoNothing;
 }
 
-/// <summary>Health score → colour: green ≥ 75, amber ≥ 55, red below.</summary>
-public sealed class ScoreBrushConverter : IValueConverter
+/// <summary>Keep the score category independent of the active theme so the view can resolve its current brush.</summary>
+public sealed class ScoreBandConverter : IValueConverter
 {
-    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => value switch
     {
-        int score = value is int i ? i : -1;
-        var key = score < 0 ? "Brush.Text.Tertiary" : score >= 75 ? "Brush.Success" : score >= 55 ? "Brush.Warning" : "Brush.Danger";
-        return Application.Current.TryFindResource(key) as Brush ?? Brushes.Gray;
-    }
+        >= 75 => "Good",
+        >= 55 => "Warning",
+        >= 0 => "Poor",
+        _ => "Unknown",
+    };
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Binding.DoNothing;
 }
 

@@ -25,7 +25,7 @@
             </StackPanel>
             <Button Grid.Column="1" Style="{StaticResource Button.Primary}" Command="{Binding MonitorNewInstallCommand}" IsEnabled="{Binding IsMonitoring, Converter={StaticResource InvBool}}" Padding="14,8" VerticalAlignment="Top">
                 <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="&#xE7B3;" Style="{StaticResource Icon}" FontSize="14" Foreground="{DynamicResource Brush.Text.OnAccent}" />
+                    <TextBlock Text="&#xE7B3;" Style="{StaticResource Icon}" FontSize="14" />
                     <TextBlock Text="Monitor an installation…" Margin="8,0,0,0" />
                 </StackPanel>
             </Button>
@@ -110,7 +110,7 @@
                         <Button Style="{StaticResource Button.Danger}" Command="{Binding DataContext.UninstallWithLogCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
                                 IsEnabled="{Binding Uninstalled, Converter={StaticResource InvBool}}">
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="&#xE74D;" Style="{StaticResource Icon}" FontSize="14" Foreground="{DynamicResource Brush.Text.OnAccent}" />
+                                <TextBlock Text="&#xE74D;" Style="{StaticResource Icon}" FontSize="14" />
                                 <TextBlock Text="Uninstall using this log" Margin="8,0,0,0" />
                             </StackPanel>
                         </Button>

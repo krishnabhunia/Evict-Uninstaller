@@ -7,6 +7,7 @@
 
     <!-- Column header -->
     <Style x:Key="DataGrid.ColumnHeader" TargetType="DataGridColumnHeader">
+        <Setter Property="FocusVisualStyle" Value="{StaticResource Focus.Keyboard}" />
         <Setter Property="Background" Value="{DynamicResource Brush.Header.Background}" />
         <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Secondary}" />
         <Setter Property="FontSize" Value="12" />
@@ -58,11 +59,12 @@
 
     <!-- Row -->
     <Style x:Key="DataGrid.Row" TargetType="DataGridRow">
+        <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="MinHeight" Value="48" />
         <Setter Property="SnapsToDevicePixels" Value="True" />
-        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource Focus.Keyboard}" />
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
                 <Setter Property="Background" Value="{DynamicResource Brush.Row.Hover}" />
@@ -73,13 +75,13 @@
         </Style.Triggers>
     </Style>
 
-    <!-- Cell: no focus rectangle, no blue selection colour, vertically centred -->
+    <!-- Cell selection follows the row fill, while keyboard focus stays visible. -->
     <Style x:Key="DataGrid.Cell" TargetType="DataGridCell">
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="Padding" Value="12,0" />
         <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}" />
-        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource Focus.Keyboard}" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="Template">
             <Setter.Value>
@@ -100,7 +102,7 @@
 
     <!-- Grid -->
     <Style x:Key="DataGrid.Flat" TargetType="DataGrid">
-        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Background" Value="{DynamicResource Brush.Card.Background}" />
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}" />
         <Setter Property="RowBackground" Value="Transparent" />
