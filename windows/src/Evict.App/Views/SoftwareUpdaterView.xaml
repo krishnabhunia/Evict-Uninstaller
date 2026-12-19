@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:views="clr-namespace:Evict.App.Views"
              xmlns:vm="clr-namespace:Evict.App.ViewModels"
              mc:Ignorable="d"
              d:DataContext="{d:DesignInstance Type=vm:SoftwareUpdaterViewModel}">
@@ -30,198 +31,494 @@
                 <DataTrigger Binding="{Binding Kind}" Value="Running"><Setter Property="Foreground" Value="{DynamicResource Brush.Accent}" /></DataTrigger>
             </Style.Triggers>
         </Style>
+        <Style x:Key="Updates.Action" TargetType="ButtonBase" BasedOn="{StaticResource Button.Secondary}">
+            <Setter Property="MinHeight" Value="30"/>
+            <Setter Property="Padding" Value="10,4"/>
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="FontWeight" Value="Medium"/>
+        </Style>
+        <Style x:Key="Updates.Quiet" TargetType="ButtonBase" BasedOn="{StaticResource Button.Ghost}">
+            <Setter Property="MinHeight" Value="26"/>
+            <Setter Property="Padding" Value="6,2"/>
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="FontWeight" Value="Normal"/>
+            <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Secondary}"/>
+        </Style>
+        <Style x:Key="Updates.Tab" TargetType="RadioButton" BasedOn="{StaticResource Button.Tab}">
+            <Setter Property="Padding" Value="8,7"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="FontWeight" Value="Medium"/>
+        </Style>
+        <Style x:Key="Updates.Search" TargetType="TextBox" BasedOn="{StaticResource TextBox.Search}">
+            <Setter Property="Padding" Value="6,4"/>
+            <Setter Property="MinHeight" Value="30"/>
+            <Setter Property="Height" Value="30"/>
+            <Setter Property="MaxWidth" Value="282"/>
+            <Setter Property="FontSize" Value="12.5"/>
+        </Style>
+        <Style x:Key="Updates.Notice" TargetType="TextBlock" BasedOn="{StaticResource Text.Body}">
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="Margin" Value="0,4"/>
+            <Setter Property="Foreground" Value="{DynamicResource Brush.Warning}"/>
+            <Setter Property="AutomationProperties.LiveSetting" Value="Polite"/>
+        </Style>
+        <Style x:Key="Updates.Header" TargetType="DataGridColumnHeader" BasedOn="{StaticResource DataGrid.ColumnHeader}">
+            <Setter Property="Padding" Value="8,3"/>
+        </Style>
+        <Style x:Key="Updates.Cell" TargetType="DataGridCell" BasedOn="{StaticResource DataGrid.Cell}">
+            <Setter Property="Padding" Value="8,0"/>
+        </Style>
+        <Style x:Key="Updates.Row" TargetType="DataGridRow" BasedOn="{StaticResource DataGrid.Row}">
+            <Setter Property="MinHeight" Value="0"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource Brush.Row.Selected}"/>
+                </DataTrigger>
+                <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding IsSelected}" Value="False"/>
+                        <Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource Self}}" Value="True"/>
+                    </MultiDataTrigger.Conditions>
+                    <Setter Property="Background" Value="{DynamicResource Brush.Row.Hover}"/>
+                </MultiDataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="Updates.SearchLabel" TargetType="TextBlock" BasedOn="{StaticResource Text.Caption}">
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Margin" Value="0,0,0,5"/>
+        </Style>
+        <Style x:Key="Updates.Status" TargetType="TextBlock" BasedOn="{StaticResource Cell.Secondary}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding StatusKind}" Value="Failed"><Setter Property="Foreground" Value="{DynamicResource Brush.Danger.Text}"/></DataTrigger>
+                <DataTrigger Binding="{Binding StatusKind}" Value="Interrupted"><Setter Property="Foreground" Value="{DynamicResource Brush.Warning}"/></DataTrigger>
+                <DataTrigger Binding="{Binding StatusKind}" Value="Review"><Setter Property="Foreground" Value="{DynamicResource Brush.Warning}"/></DataTrigger>
+                <DataTrigger Binding="{Binding StatusKind}" Value="Restart"><Setter Property="Foreground" Value="{DynamicResource Brush.Warning}"/></DataTrigger>
+                <DataTrigger Binding="{Binding StatusKind}" Value="Updated"><Setter Property="Foreground" Value="{DynamicResource Brush.Success}"/></DataTrigger>
+                <DataTrigger Binding="{Binding StatusKind}" Value="Updating"><Setter Property="Foreground" Value="{DynamicResource Brush.Accent.Text}"/></DataTrigger>
+            </Style.Triggers>
+        </Style>
     </UserControl.Resources>
 
-    <Grid Margin="28,4,28,16">
+    <Grid x:Name="Workspace">
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <Grid Grid.Row="0">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <StackPanel>
-                <TextBlock Style="{StaticResource Text.Subtitle}" Margin="0,2,0,0" Text="Checks installed WinGet (including Microsoft Store), Chocolatey and Scoop sources. Compares major.minor.patch only; extra build digits do not count as updates." />
-            </StackPanel>
-            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
-                <ToggleButton Style="{StaticResource Button.Chip}" IsChecked="{Binding IncludeUnknown}" IsEnabled="{Binding CanEditSelection}" Content="Include unknown versions" MinHeight="34" ToolTip="Also list programs whose installed version a package manager cannot determine" />
-                <Button Style="{StaticResource Button.Primary}" Command="{Binding CheckCommand}" IsEnabled="{Binding CanEditSelection}" Margin="8,0,0,0" Padding="12,7">
+        <!-- The shell keeps its native caption controls. Blank space in this row still drags the window. -->
+        <DockPanel Height="51" Margin="0,0,175,0" Visibility="{Binding IsListExpanded, Converter={StaticResource InvBoolToVis}}">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" WindowChrome.IsHitTestVisibleInChrome="True">
+                <Button Style="{StaticResource Updates.Action}" Command="{Binding ToggleExpandCommand}" ToolTip="Expand list (F8)" AutomationProperties.Name="Expand list">
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="&#xE895;" Style="{StaticResource Icon}" FontSize="14" Foreground="{DynamicResource Brush.Text.OnAccent}" />
-                        <TextBlock Text="Check for updates" Margin="7,0,0,0" />
+                        <TextBlock Text="&#xE740;" Style="{StaticResource Icon}" FontSize="14"/>
+                        <TextBlock x:Name="ExpandLabel" Text="Expand list" Margin="7,0,0,0"/>
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource Updates.Action}" Margin="8,0,0,0" Command="{Binding CheckCommand}" IsEnabled="{Binding CanEditSelection}">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE895;" Style="{StaticResource Icon}" FontSize="14" Margin="0,0,7,0"/>
+                        <TextBlock Text="Check for updates"/>
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+            <TextBlock Text="Updates" FontSize="21" FontWeight="SemiBold" VerticalAlignment="Center"/>
+            <ToggleButton x:Name="InfoButton" Style="{StaticResource Updates.Quiet}" Content="&#xE946;" FontFamily="{StaticResource Font.Icons}"
+                          WindowChrome.IsHitTestVisibleInChrome="True" Margin="6,0" VerticalAlignment="Center" FontSize="14"
+                          AutomationProperties.Name="How updates work" ToolTip="How updates work"/>
+            <Grid Margin="0,0,8,0">
+                <TextBlock Text="{Binding LastCheckedText}" Style="{StaticResource Text.Caption}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                           Visibility="{Binding ActivityMessage, Converter={StaticResource InvBoolToVis}}"/>
+                <TextBlock Text="{Binding ActivityMessage}" ToolTip="{Binding ActivityMessage}" Style="{StaticResource Text.Caption}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+            </Grid>
+        </DockPanel>
+        <Popup PlacementTarget="{Binding ElementName=InfoButton}" IsOpen="{Binding IsChecked, ElementName=InfoButton, Mode=TwoWay}" StaysOpen="False" AllowsTransparency="True">
+            <Border Style="{StaticResource Card}" Width="340" Padding="16">
+                <StackPanel>
+                    <TextBlock Text="How updates work" FontWeight="SemiBold"/>
+                    <TextBlock Style="{StaticResource Text.Body}" TextWrapping="Wrap" Margin="0,8"
+                        Text="Evict checks installed sources including WinGet, Microsoft Store, Chocolatey and Scoop. Only changes to the first three version numbers count as updates."/>
+                    <TextBlock Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Text="Use Filters to include unknown versions on the next check. Press F8 to expand the list and Ctrl+F to search."/>
+                </StackPanel>
+            </Border>
+        </Popup>
+
+        <Grid x:Name="Toolbar" SizeChanged="ToolbarSizeChanged" Grid.Row="1" WindowChrome.IsHitTestVisibleInChrome="True">
+            <Grid.Style>
+                <Style TargetType="Grid">
+                    <Setter Property="Height" Value="43"/>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsListExpanded}" Value="True">
+                            <Setter Property="Height" Value="52"/>
+                            <Setter Property="Margin" Value="0,0,175,0"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Grid.Style>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+            <StackPanel Orientation="Horizontal">
+                <RadioButton Style="{StaticResource Updates.Tab}" GroupName="UpdaterTabs" ToolTip="Available updates" AutomationProperties.Name="Available"
+                             IsChecked="{Binding SelectedTab, Converter={StaticResource EqualsToBool}, ConverterParameter=Updates, Mode=TwoWay}">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock x:Name="UpdatesIcon" Style="{StaticResource Icon}" FontSize="14" Margin="0,0,6,0" Text="&#xE8FD;"/>
+                        <TextBlock Text="Available" VerticalAlignment="Center"/>
+                        <Border Style="{StaticResource Badge}" CornerRadius="5"><TextBlock Text="{Binding Items.Count}" Style="{StaticResource Badge.Text}"/></Border>
+                    </StackPanel>
+                </RadioButton>
+                <RadioButton Style="{StaticResource Updates.Tab}" GroupName="UpdaterTabs" ToolTip="Update history · last 7 days" AutomationProperties.Name="History"
+                             IsChecked="{Binding SelectedTab, Converter={StaticResource EqualsToBool}, ConverterParameter=History, Mode=TwoWay}">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock x:Name="HistoryIcon" Style="{StaticResource Icon}" FontSize="14" Margin="0,0,6,0" Text="&#xE81C;"/>
+                        <TextBlock Text="History" VerticalAlignment="Center"/>
+                        <Border Style="{StaticResource Badge}" CornerRadius="5"><TextBlock Text="{Binding HistoryCount}" Style="{StaticResource Badge.Text}"/></Border>
+                    </StackPanel>
+                </RadioButton>
+                <RadioButton Style="{StaticResource Updates.Tab}" GroupName="UpdaterTabs" ToolTip="{Binding ExclusionsLabel}" AutomationProperties.Name="Excluded"
+                             IsChecked="{Binding SelectedTab, Converter={StaticResource EqualsToBool}, ConverterParameter=Excluded, Mode=TwoWay}">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock x:Name="ExcludedIcon" Style="{StaticResource Icon}" FontSize="14" Margin="0,0,6,0" Text="&#xE711;"/>
+                        <TextBlock Text="Excluded" VerticalAlignment="Center"/>
+                        <Border Style="{StaticResource Badge}" CornerRadius="5"><TextBlock Text="{Binding Exclusions.Count}" Style="{StaticResource Badge.Text}"/></Border>
+                    </StackPanel>
+                </RadioButton>
+            </StackPanel>
+            <Grid Grid.Column="1" HorizontalAlignment="Stretch" MaxWidth="268" x:Name="SearchBoxHost" Margin="6,0">
+                <TextBox x:Name="AvailableSearch" Style="{StaticResource Updates.Search}" Tag="Search programs" AutomationProperties.Name="Search programs"
+                         Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" Visibility="{Binding SelectedTab, Converter={StaticResource EqualsToVis}, ConverterParameter=Updates}"/>
+                <TextBox x:Name="HistorySearch" Style="{StaticResource Updates.Search}" Tag="Search history" AutomationProperties.Name="Search history"
+                         Text="{Binding HistorySearch, UpdateSourceTrigger=PropertyChanged, Delay=150}" Visibility="{Binding SelectedTab, Converter={StaticResource EqualsToVis}, ConverterParameter=History}"/>
+                <TextBox x:Name="ExcludedSearch" Style="{StaticResource Updates.Search}" Tag="Search excluded" AutomationProperties.Name="Search excluded"
+                         Text="{Binding SearchText, ElementName=ExclusionsPane, UpdateSourceTrigger=PropertyChanged}" Visibility="{Binding SelectedTab, Converter={StaticResource EqualsToVis}, ConverterParameter=Excluded}"/>
+            </Grid>
+            <StackPanel x:Name="ToolbarButtons" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                <ToggleButton x:Name="FilterButton" Style="{StaticResource Updates.Action}" Padding="8,4" ToolTip="Filter programs" AutomationProperties.Name="Filters">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE71C;" Style="{StaticResource Icon}" FontSize="14"/>
+                        <TextBlock x:Name="FiltersLabel" Text="Filters" Margin="6,0,0,0"/>
+                        <Ellipse Width="6" Height="6" Fill="{DynamicResource Brush.Accent}" Margin="5,0,0,0">
+                            <Ellipse.Style>
+                                <Style TargetType="Ellipse">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                    <Style.Triggers>
+                                        <MultiDataTrigger>
+                                            <MultiDataTrigger.Conditions>
+                                                <Condition Binding="{Binding SelectedTab}" Value="Updates"/>
+                                                <Condition Binding="{Binding IsFiltered}" Value="True"/>
+                                            </MultiDataTrigger.Conditions>
+                                            <Setter Property="Visibility" Value="Visible"/>
+                                        </MultiDataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Ellipse.Style>
+                        </Ellipse>
+                    </StackPanel>
+                </ToggleButton>
+                <ToggleButton x:Name="ViewButton" Style="{StaticResource Updates.Action}" Margin="6,0,0,0" Width="32" Padding="0" FontFamily="{StaticResource Font.Icons}"
+                              FontSize="15" Content="&#xE8A9;" AutomationProperties.Name="View options" ToolTip="View options"/>
+                <Button Style="{StaticResource Updates.Action}" Command="{Binding ToggleExpandCommand}" ToolTip="Restore view (F8)" AutomationProperties.Name="Restore view"
+                        Visibility="{Binding IsListExpanded, Converter={StaticResource BoolToVis}}" Margin="6,0,0,0">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE73F;" Style="{StaticResource Icon}" FontSize="14"/>
+                        <TextBlock x:Name="RestoreLabel" Text="Restore view" Margin="6,0,0,0"/>
                     </StackPanel>
                 </Button>
             </StackPanel>
         </Grid>
+        <Popup PlacementTarget="{Binding ElementName=FilterButton}" IsOpen="{Binding IsChecked, ElementName=FilterButton, Mode=TwoWay}"
+               Placement="Bottom" StaysOpen="False" AllowsTransparency="True">
+            <Border Style="{StaticResource Card}" Width="246" Padding="14">
+                <StackPanel>
+                    <StackPanel Visibility="{Binding SelectedTab, Converter={StaticResource EqualsToVis}, ConverterParameter=Updates}">
+                        <TextBlock Text="Source" Style="{StaticResource Updates.SearchLabel}"/>
+                        <ComboBox ItemsSource="{Binding SourceOptions}" SelectedItem="{Binding SourceFilter, Mode=TwoWay}" AutomationProperties.Name="Update source"/>
+                        <TextBlock Text="Status" Style="{StaticResource Updates.SearchLabel}" Margin="0,10,0,5"/>
+                        <ComboBox ItemsSource="{Binding StatusOptions}" SelectedItem="{Binding StatusFilter, Mode=TwoWay}" AutomationProperties.Name="Update status"/>
+                        <CheckBox Content="Include unknown versions" Margin="0,14,0,0" IsChecked="{Binding IncludeUnknown}" IsEnabled="{Binding CanEditSelection}"/>
+                        <TextBlock Text="Applies on the next check." Margin="0,3,0,0" Style="{StaticResource Text.Caption}"/>
+                    </StackPanel>
+                    <StackPanel Visibility="{Binding SelectedTab, Converter={StaticResource EqualsToVis}, ConverterParameter=History}">
+                        <TextBlock Text="Result" Style="{StaticResource Updates.SearchLabel}"/>
+                        <ComboBox ItemsSource="{Binding HistoryFilters}" SelectedItem="{Binding HistoryFilter, Mode=TwoWay}" AutomationProperties.Name="History result filter"/>
+                    </StackPanel>
+                    <StackPanel Visibility="{Binding SelectedTab, Converter={StaticResource EqualsToVis}, ConverterParameter=Excluded}">
+                        <TextBlock Text="Source" Style="{StaticResource Updates.SearchLabel}"/>
+                        <ComboBox SelectedValuePath="Content" SelectedValue="{Binding SourceFilter, ElementName=ExclusionsPane, Mode=TwoWay}" AutomationProperties.Name="Excluded source">
+                            <ComboBoxItem Content="All"/><ComboBoxItem Content="WinGet"/><ComboBoxItem Content="Microsoft Store"/>
+                            <ComboBoxItem Content="Chocolatey"/><ComboBoxItem Content="Scoop"/>
+                        </ComboBox>
+                        <TextBlock Text="Reason" Style="{StaticResource Updates.SearchLabel}" Margin="0,10,0,5"/>
+                        <ComboBox SelectedValuePath="Content" SelectedValue="{Binding ReasonFilter, ElementName=ExclusionsPane, Mode=TwoWay}" AutomationProperties.Name="Exclusion reason">
+                            <ComboBoxItem Content="All"/><ComboBoxItem Content="Manual"/><ComboBoxItem Content="Update failed"/>
+                        </ComboBox>
+                    </StackPanel>
+                    <DockPanel Margin="0,14,0,0">
+                        <Button Style="{StaticResource Updates.Action}" Content="Done" DockPanel.Dock="Right" Click="CloseFilters"/>
+                        <Button Style="{StaticResource Button.Link}" Content="Clear filters" HorizontalAlignment="Left" Click="ClearFilters"/>
+                    </DockPanel>
+                </StackPanel>
+            </Border>
+        </Popup>
+        <Popup PlacementTarget="{Binding ElementName=ViewButton}" IsOpen="{Binding IsChecked, ElementName=ViewButton, Mode=TwoWay}"
+               Placement="Bottom" StaysOpen="False" AllowsTransparency="True">
+            <Border Style="{StaticResource Card}" Padding="14" MinWidth="210">
+                <StackPanel TextElement.Foreground="{DynamicResource Brush.Text.Primary}">
+                    <TextBlock Text="Row height" Style="{StaticResource Updates.SearchLabel}"/>
+                    <RadioButton x:Name="Adaptive" Content="Adaptive" IsChecked="True" Margin="0,6" Checked="ViewChanged"/>
+                    <RadioButton x:Name="Compact" Content="Compact" Margin="0,6" Checked="ViewChanged"/>
+                    <RadioButton x:Name="Comfortable" Content="Comfortable" Margin="0,6" Checked="ViewChanged"/>
+                    <Border Style="{StaticResource Divider}" Margin="0,8"/>
+                    <CheckBox x:Name="ShowIds" Content="Show package IDs" IsChecked="True" Checked="ViewChanged" Unchecked="ViewChanged" Margin="0,4"
+                              ToolTip="On narrow screens, use the details button for the package ID."/>
+                    <Button Style="{StaticResource Updates.Quiet}" Content="Check for updates" HorizontalAlignment="Stretch" Margin="0,6,0,0"
+                            Command="{Binding CheckCommand}" IsEnabled="{Binding CanEditSelection}" Click="CloseView"
+                            Visibility="{Binding IsListExpanded, Converter={StaticResource BoolToVis}}"/>
+                </StackPanel>
+            </Border>
+        </Popup>
 
-        <!-- Compact real-data metrics, matching the approved design. -->
-        <UniformGrid Grid.Row="1" Columns="4" Margin="0,16,0,0">
-            <Border Style="{StaticResource Card}" Margin="0,0,10,0" Padding="15,12">
-                <StackPanel><TextBlock Text="AVAILABLE UPDATES" Style="{StaticResource Text.Label}" />
-                    <TextBlock Text="{Binding Items.Count}" FontSize="24" FontWeight="Bold" Margin="0,4,0,0" /></StackPanel>
-            </Border>
-            <Border Style="{StaticResource Card}" Margin="0,0,10,0" Padding="15,12">
-                <StackPanel><TextBlock Text="SELECTED" Style="{StaticResource Text.Label}" />
-                    <TextBlock Text="{Binding SelectedCount}" FontSize="24" FontWeight="Bold" Margin="0,4,0,0" /></StackPanel>
-            </Border>
-            <Border Style="{StaticResource Card}" Margin="0,0,10,0" Padding="15,12">
-                <StackPanel><TextBlock Text="HISTORY · 7 DAYS" Style="{StaticResource Text.Label}" />
-                    <TextBlock Text="{Binding HistoryCount}" FontSize="24" FontWeight="Bold" Margin="0,4,0,0" /></StackPanel>
-            </Border>
-            <Border Style="{StaticResource Card}" Padding="15,12">
-                <StackPanel><TextBlock Text="EXCLUSIONS" Style="{StaticResource Text.Label}" />
-                    <TextBlock Text="{Binding ExclusionsLabel}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="0,9,0,0" /></StackPanel>
-            </Border>
-        </UniformGrid>
+        <TextBlock Grid.Row="2" Text="{Binding ExclusionError}" Style="{StaticResource Updates.Notice}" TextWrapping="Wrap"
+                   Visibility="{Binding ExclusionError, Converter={StaticResource BoolToVis}}"/>
+        <views:UpdateExclusionsView x:Name="ExclusionsPane" Grid.Row="3" Visibility="{Binding SelectedTab, Converter={StaticResource EqualsToVis}, ConverterParameter=Excluded}"/>
 
-        <!-- ═══ Tabs (design SH1 choice H1) ═══ -->
-        <Border Grid.Row="2" Margin="0,14,0,0" BorderBrush="{DynamicResource Brush.Divider}" BorderThickness="0,0,0,1">
-            <StackPanel Orientation="Horizontal">
-                <RadioButton Style="{StaticResource Button.Tab}" GroupName="UpdaterTabs" IsChecked="{Binding SelectedTab, Converter={StaticResource EqualsToBool}, ConverterParameter=Updates, Mode=TwoWay}">
-                    <StackPanel Orientation="Horizontal"><TextBlock Text="Available" /><Border Style="{StaticResource Badge}"><TextBlock Text="{Binding Items.Count}" Style="{StaticResource Badge.Text}" /></Border></StackPanel>
-                </RadioButton>
-                <RadioButton Style="{StaticResource Button.Tab}" GroupName="UpdaterTabs" IsChecked="{Binding SelectedTab, Converter={StaticResource EqualsToBool}, ConverterParameter=History, Mode=TwoWay}">
-                    <StackPanel Orientation="Horizontal"><TextBlock Text="History · 7 days" /><Border Style="{StaticResource Badge}"><TextBlock Text="{Binding HistoryCount}" Style="{StaticResource Badge.Text}" /></Border></StackPanel>
-                </RadioButton>
-            </StackPanel>
-        </Border>
-
-        <!-- ═══ Updates tab ═══ -->
         <Grid Grid.Row="3" Visibility="{Binding SelectedTab, Converter={StaticResource EqualsToVis}, ConverterParameter=Updates}">
             <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="*" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
-
-            <!-- 7-day summary (SH1·2) -->
-            <Border Grid.Row="0" Style="{StaticResource Card}" Padding="14,9" Margin="0,12,0,0" Visibility="{Binding HasRecentSummary, Converter={StaticResource BoolToVis}}">
-                <DockPanel LastChildFill="False">
-                    <TextBlock DockPanel.Dock="Left" Text="&#xE81C;" Style="{StaticResource Icon}" FontSize="14" Foreground="{DynamicResource Brush.Accent}" VerticalAlignment="Center" />
-                    <TextBlock DockPanel.Dock="Left" Text="Last 7 days:" Style="{StaticResource Text.Body}" FontWeight="SemiBold" Margin="9,0,0,0" VerticalAlignment="Center" />
-                    <TextBlock DockPanel.Dock="Left" Text="{Binding RecentSummary}" Style="{StaticResource Text.Body}" Margin="6,0,0,0" VerticalAlignment="Center" />
-                    <TextBlock DockPanel.Dock="Left" Text="{Binding LastRunText}" Style="{StaticResource Text.Caption}" Margin="6,0,0,0" VerticalAlignment="Center" />
-                    <Button DockPanel.Dock="Right" Style="{StaticResource Button.Link}" Content="See history" Command="{Binding ShowHistoryCommand}" />
-                </DockPanel>
-            </Border>
-
-            <!-- Supported package managers missing -->
-            <Border Grid.Row="1" Style="{StaticResource Card}" Margin="0,14,0,0" Visibility="{Binding UpdaterAvailable, Converter={StaticResource InvBoolToVis}}">
-                <StackPanel>
-                    <TextBlock Text="No supported package manager found" Style="{StaticResource Text.Section}" />
-                    <TextBlock Style="{StaticResource Text.Body}" Margin="0,6,0,10" Text="Install WinGet (App Installer), Chocolatey, or Scoop to check programs installed or tracked by those sources. WinGet includes Microsoft Store packages." />
-                    <Button Style="{StaticResource Button.Primary}" Content="Open App Installer in Microsoft Store" Command="{Binding InstallWingetCommand}" HorizontalAlignment="Left" />
-                </StackPanel>
-            </Border>
-
-            <Grid Grid.Row="2" Margin="0,12,0,0" Visibility="{Binding UpdaterAvailable, Converter={StaticResource BoolToVis}}">
-                <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="{Binding Summary}" Style="{StaticResource Text.Body}" FontWeight="SemiBold" VerticalAlignment="Center" />
-                    <TextBlock Text="{Binding LastCheckedText}" Style="{StaticResource Text.Caption}" VerticalAlignment="Center" Margin="10,0,0,0" />
-                    <TextBlock Text="{Binding StatusText}" Style="{StaticResource Text.Caption}" VerticalAlignment="Center" Margin="10,0,0,0" />
-                </StackPanel>
-                <ProgressBar IsIndeterminate="True" Width="220" HorizontalAlignment="Right" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}" />
-            </Grid>
-
-            <Border Grid.Row="3" Style="{StaticResource Card}" Padding="0" Margin="0,8,0,0" Visibility="{Binding UpdaterAvailable, Converter={StaticResource BoolToVis}}">
+            <StackPanel>
+                <ProgressBar Height="3" IsIndeterminate="True" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}"/>
+                <TextBlock Text="{Binding Error}" Style="{StaticResource Updates.Notice}" Visibility="{Binding Error, Converter={StaticResource BoolToVis}}"/>
+                <TextBlock Text="{Binding ScanWarning}" Style="{StaticResource Updates.Notice}" Visibility="{Binding ScanWarning, Converter={StaticResource BoolToVis}}"/>
+            </StackPanel>
+            <Border Grid.Row="1" Style="{StaticResource Card}" Padding="0" CornerRadius="8" Visibility="{Binding UpdaterAvailable, Converter={StaticResource BoolToVis}}">
                 <Grid>
-                    <DataGrid Style="{StaticResource DataGrid.Flat}" ItemsSource="{Binding Items}">
+                    <DataGrid x:Name="ProgramsGrid" Tag="Collapsed" Style="{StaticResource DataGrid.Flat}" ItemsSource="{Binding AvailableView}"
+                              ColumnHeaderStyle="{StaticResource Updates.Header}" CellStyle="{StaticResource Updates.Cell}"
+                              RowStyle="{StaticResource Updates.Row}" ColumnHeaderHeight="32" SelectionMode="Single"
+                              AutomationProperties.Name="Available program updates" SizeChanged="GridSizeChanged" KeyDown="ProgramKeyDown">
                         <DataGrid.Columns>
-                            <DataGridTemplateColumn Width="44" CanUserResize="False" CanUserSort="False">
+                            <DataGridTemplateColumn Width="38" MinWidth="38" MaxWidth="38" Header="Select" CanUserResize="False" CanUserSort="False">
+                                <DataGridTemplateColumn.HeaderTemplate>
+                                    <DataTemplate>
+                                        <CheckBox IsChecked="{Binding DataContext.AllVisibleSelected, RelativeSource={RelativeSource AncestorType=DataGrid}, Mode=TwoWay}"
+                                                  IsEnabled="{Binding DataContext.CanEditSelection, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                  AutomationProperties.Name="Select visible programs" ToolTip="Select or clear visible programs"/>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.HeaderTemplate>
                                 <DataGridTemplateColumn.CellTemplate>
-                                    <DataTemplate DataType="{x:Type vm:UpgradeItemViewModel}">
-                                        <CheckBox IsEnabled="{Binding DataContext.CanEditSelection, RelativeSource={RelativeSource AncestorType=DataGrid}}" IsChecked="{Binding IsSelected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Margin="2,0,0,0" />
+                                    <DataTemplate>
+                                        <CheckBox IsEnabled="{Binding DataContext.CanEditSelection, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                  IsChecked="{Binding IsSelected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{Binding Name}"/>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTemplateColumn Header="Program" Width="*" MinWidth="200" SortMemberPath="Name">
+                            <DataGridTemplateColumn Header="Program" Width="24*" MinWidth="145" SortMemberPath="Name">
                                 <DataGridTemplateColumn.CellTemplate>
-                                    <DataTemplate DataType="{x:Type vm:UpgradeItemViewModel}">
-                                        <StackPanel>
-                                            <TextBlock Text="{Binding Name}" Style="{StaticResource Cell.Primary}" />
-                                            <TextBlock Text="{Binding Id}" Style="{StaticResource Cell.Secondary}" FontSize="11" />
-                                        </StackPanel>
+                                    <DataTemplate>
+                                        <DockPanel ToolTip="{Binding Id}">
+                                            <Grid Width="20" Height="20" Margin="0,0,9,0">
+                                                <TextBlock Style="{StaticResource Icon}" Text="&#xE8A5;" FontSize="16"
+                                                           Visibility="{Binding Source, ElementName=AppIcon, Converter={StaticResource InvBoolToVis}}"/>
+                                                <Image x:Name="AppIcon" Source="{Binding Program.Icon, FallbackValue={x:Null}}" RenderOptions.BitmapScalingMode="HighQuality"/>
+                                            </Grid>
+                                            <Button Style="{StaticResource Button.Link}" Padding="0" HorizontalContentAlignment="Left" Click="ShowDetails"
+                                                    AutomationProperties.Name="{Binding Name}">
+                                                <TextBlock Text="{Binding Name}" Style="{StaticResource Cell.Primary}" FontWeight="SemiBold"/>
+                                            </Button>
+                                        </DockPanel>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTemplateColumn Header="Installed" Width="140" SortMemberPath="Installed">
-                                <DataGridTemplateColumn.CellTemplate><DataTemplate DataType="{x:Type vm:UpgradeItemViewModel}"><TextBlock Text="{Binding Installed}" Style="{StaticResource Cell.Secondary}" /></DataTemplate></DataGridTemplateColumn.CellTemplate>
-                            </DataGridTemplateColumn>
-                            <DataGridTemplateColumn Header="Available" Width="140" SortMemberPath="Available">
-                                <DataGridTemplateColumn.CellTemplate><DataTemplate DataType="{x:Type vm:UpgradeItemViewModel}"><TextBlock Text="{Binding Available}" Style="{StaticResource Cell.Primary}" Foreground="{DynamicResource Brush.Success}" FontWeight="SemiBold" /></DataTemplate></DataGridTemplateColumn.CellTemplate>
-                            </DataGridTemplateColumn>
-                            <DataGridTemplateColumn Header="Source" Width="90" SortMemberPath="Source">
-                                <DataGridTemplateColumn.CellTemplate><DataTemplate DataType="{x:Type vm:UpgradeItemViewModel}"><TextBlock Text="{Binding Source}" Style="{StaticResource Cell.Secondary}" /></DataTemplate></DataGridTemplateColumn.CellTemplate>
-                            </DataGridTemplateColumn>
-                            <DataGridTemplateColumn Header="Status" Width="240">
+                            <DataGridTemplateColumn x:Name="PackageIdColumn" Header="Package ID" Width="19*" MinWidth="130" SortMemberPath="Id">
                                 <DataGridTemplateColumn.CellTemplate>
-                                    <DataTemplate DataType="{x:Type vm:UpgradeItemViewModel}">
-                                        <StackPanel Orientation="Horizontal">
-                                            <ProgressBar IsIndeterminate="True" Width="60" Margin="0,0,8,0" Visibility="{Binding IsUpdating, Converter={StaticResource BoolToVis}}" />
-                                            <TextBlock Text="{Binding Status}" Style="{StaticResource Cell.Secondary}" ToolTip="{Binding Status}" />
-                                            <!-- Last try did not work (SH1·2): opens that entry in History -->
-                                            <Button Style="{StaticResource Button.Link}" Content="{Binding LastResultNote}" Visibility="{Binding HasLastResultNote, Converter={StaticResource BoolToVis}}"
-                                                    Command="{Binding DataContext.OpenHistoryEntryCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}"
-                                                    ToolTip="Show what happened in the update history" />
-                                        </StackPanel>
+                                    <DataTemplate><TextBlock Text="{Binding Id}" ToolTip="{Binding Id}" Style="{StaticResource Cell.Secondary}" FontSize="12"/></DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="Installed" Width="14*" MinWidth="96" SortMemberPath="Installed">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Right" Style="{StaticResource Icon}" FontSize="11" Text="&#xE72A;"
+                                                       Foreground="{DynamicResource Brush.Text.Tertiary}" Margin="5,0,0,0"
+                                                       Visibility="{Binding Tag, RelativeSource={RelativeSource AncestorType=DataGrid}, FallbackValue=Collapsed}"/>
+                                            <TextBlock Text="{Binding Installed}" ToolTip="{Binding Installed}" Style="{StaticResource Cell.Secondary}"/>
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="Available" Width="14*" MinWidth="96" SortMemberPath="Available">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate><TextBlock Text="{Binding Available}" ToolTip="{Binding Available}" Style="{StaticResource Cell.Primary}"
+                                                             FontWeight="SemiBold" Foreground="{DynamicResource Brush.Success}"/></DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="Source" Width="14*" MinWidth="93" SortMemberPath="SourceLabel">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <DockPanel ToolTip="{Binding SourceLabel}">
+                                            <TextBlock FontFamily="{StaticResource Font.Icons}" FontSize="13" VerticalAlignment="Center" Margin="0,0,6,0"
+                                                       Foreground="{DynamicResource Brush.Text.Secondary}">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Text" Value="&#xE756;"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding SourceLabel}" Value="Microsoft Store"><Setter Property="Text" Value="&#xE719;"/></DataTrigger>
+                                                            <DataTrigger Binding="{Binding SourceLabel}" Value="Chocolatey"><Setter Property="Text" Value="&#xE7B8;"/></DataTrigger>
+                                                            <DataTrigger Binding="{Binding SourceLabel}" Value="Scoop"><Setter Property="Text" Value="&#xE7B8;"/></DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                            <TextBlock Text="{Binding SourceLabel}" Style="{StaticResource Cell.Secondary}"/>
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="Status" Width="17*" MinWidth="117" SortMemberPath="StatusLabel">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <DockPanel ToolTip="{Binding Status}">
+                                            <ProgressBar IsIndeterminate="True" Width="28" Height="4" Margin="0,0,6,0" VerticalAlignment="Center"
+                                                         Visibility="{Binding IsUpdating, Converter={StaticResource BoolToVis}}"/>
+                                            <Ellipse Width="5" Height="5" Fill="{DynamicResource Brush.Text.Tertiary}" Margin="1,0,8,0"
+                                                     Visibility="{Binding StatusKind, Converter={StaticResource EqualsToVis}, ConverterParameter=Ready}"/>
+                                            <TextBlock Text="{Binding StatusLabel}" Style="{StaticResource Updates.Status}" Visibility="{Binding HasLastResultNote, Converter={StaticResource InvBoolToVis}}"/>
+                                            <Button Style="{StaticResource Button.Link}" Padding="0" HorizontalContentAlignment="Left" ToolTip="{Binding LastResultNote}"
+                                                    Visibility="{Binding HasLastResultNote, Converter={StaticResource BoolToVis}}"
+                                                    Command="{Binding DataContext.OpenHistoryEntryCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}">
+                                                <TextBlock Text="{Binding StatusLabel}" Style="{StaticResource Updates.Status}" FontWeight="SemiBold"/>
+                                            </Button>
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Width="38" MinWidth="38" MaxWidth="38" CanUserResize="False" CanUserSort="False">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Button Style="{StaticResource Updates.Quiet}" Content="&#xE712;" FontFamily="{StaticResource Font.Icons}" Padding="0" FontSize="14"
+                                                ToolTip="Program details and actions" AutomationProperties.Name="{Binding Name, StringFormat='Actions for {0}'}" Click="ShowDetails"/>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
                         </DataGrid.Columns>
                     </DataGrid>
-                    <Border VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="560" Visibility="{Binding Error, Converter={StaticResource BoolToVis}}" Background="{DynamicResource Brush.Warning.Subtle}" CornerRadius="8" Padding="16">
-                        <TextBlock Text="{Binding Error}" Style="{StaticResource Text.Body}" />
-                    </Border>
+                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="480" Margin="12,32,12,0">
+                        <TextBlock Text="{Binding Summary}" Style="{StaticResource Text.Body}" TextAlignment="Center" TextWrapping="Wrap"
+                                   Visibility="{Binding Items.Count, Converter={StaticResource InvBoolToVis}}"/>
+                        <StackPanel Visibility="{Binding HasNoMatches, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="No programs match your filters." Style="{StaticResource Text.Body}"/>
+                            <Button Command="{Binding ClearFiltersCommand}" Content="Clear filters" Style="{StaticResource Button.Link}" Margin="0,6"/>
+                        </StackPanel>
+                    </StackPanel>
                 </Grid>
             </Border>
-
-            <Expander Grid.Row="4" Header="Update manager output" Margin="0,10,0,0" IsExpanded="{Binding IsUpdating, Mode=OneWay}" Foreground="{DynamicResource Brush.Text.Secondary}"
-                      Visibility="{Binding LogLines.Count, Converter={StaticResource BoolToVis}}">
-                <ListBox Style="{StaticResource ListBox.Flat}" ItemsSource="{Binding LogLines}" Height="140" Margin="0,6,0,0" FontFamily="{StaticResource Font.Mono}" FontSize="11.5" Background="{DynamicResource Brush.Code.Background}" />
-            </Expander>
-
-            <Grid Grid.Row="5" Margin="0,12,0,0">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-                <StackPanel Grid.ColumnSpan="2" Margin="0,0,0,10">
-                    <TextBlock Text="{Binding ExclusionError}" Foreground="{DynamicResource Brush.Warning}" TextWrapping="Wrap" Margin="0,0,0,6"
-                               Visibility="{Binding ExclusionError, Converter={StaticResource BoolToVis}}" />
-                    <WrapPanel>
-                        <Button Style="{StaticResource Button.Secondary}" Content="Select All" Command="{Binding SelectAllCommand}" Margin="0,0,8,4" />
-                        <Button Style="{StaticResource Button.Secondary}" Content="Select None" Command="{Binding SelectNoneCommand}" Margin="0,0,8,4" />
-                        <Button Style="{StaticResource Button.Secondary}" Content="Exclude selected" Command="{Binding ExcludeSelectedCommand}" Margin="0,0,8,4"
-                                ToolTip="Hide selected packages from this and future checks until restored." />
-                        <Button Style="{StaticResource Button.Secondary}" Content="{Binding ExclusionsLabel}" Command="{Binding ManageExclusionsCommand}" Margin="0,0,0,4"
-                                ToolTip="Manage automatic exclusions and restore excluded programs." />
-                        <TextBlock Text="{Binding AutoExclusionNote}" Style="{StaticResource Text.Caption}" Margin="10,0,0,4" VerticalAlignment="Center"
-                                   Visibility="{Binding AutoExclusionNote, Converter={StaticResource BoolToVis}}" />
-                    </WrapPanel>
+            <Border Grid.Row="1" Style="{StaticResource Card}" VerticalAlignment="Center" Visibility="{Binding UpdaterAvailable, Converter={StaticResource InvBoolToVis}}">
+                <StackPanel>
+                    <TextBlock Text="No supported package manager found" Style="{StaticResource Text.Section}"/>
+                    <TextBlock Style="{StaticResource Text.Body}" TextWrapping="Wrap" Margin="0,6,0,10" Text="Install WinGet (App Installer), Chocolatey or Scoop to check your programs. WinGet includes Microsoft Store packages."/>
+                    <Button Style="{StaticResource Button.Primary}" Content="Open App Installer in Microsoft Store" Command="{Binding InstallWingetCommand}" HorizontalAlignment="Left"/>
                 </StackPanel>
-                <StackPanel Grid.Row="1" Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBlock Text="Run" Style="{StaticResource Text.Caption}" VerticalAlignment="Center" Margin="0,0,6,0" />
-                    <ComboBox ItemsSource="{Binding ParallelOptions}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding ParallelUpdates, Mode=TwoWay}" Width="130"
-                              IsEnabled="{Binding IsUpdating, Converter={StaticResource InvBool}}" ToolTip="How many updates run in parallel. Windows Installer (MSI) packages still install one at a time; Evict waits and retries those automatically." />
-                    <Button Style="{StaticResource Button.Link}" Content="Cancel updates" Command="{Binding CancelUpdateCommand}" Margin="20,0,0,0" Visibility="{Binding IsUpdating, Converter={StaticResource BoolToVis}}" />
-                    <ProgressBar Value="{Binding OverallProgress, Mode=OneWay}" Maximum="100" Width="160" Height="6" Margin="14,0,0,0" VerticalAlignment="Center" Visibility="{Binding IsUpdating, Converter={StaticResource BoolToVis}}" />
+            </Border>
+
+            <!-- Live progress replaces the selection controls, so running a batch never shrinks the list. -->
+            <DockPanel Grid.Row="2" Margin="0,8" LastChildFill="True">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Style="{StaticResource Updates.Quiet}" Click="CloseDetails" Command="{Binding ToggleOutputCommand}" AutomationProperties.Name="Update manager output"
+                            ToolTip="Update manager output" Margin="0,0,5,0">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE756;" Style="{StaticResource Icon}" FontSize="14"/>
+                            <TextBlock x:Name="OutputLabel" Text="Output" Margin="6,0,0,0"/>
+                        </StackPanel>
+                    </Button>
+                    <TextBlock x:Name="RunLabel" Text="Run" Style="{StaticResource Text.Caption}" VerticalAlignment="Center" Margin="8,0,6,0"/>
+                    <ComboBox ItemsSource="{Binding ParallelOptions}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding ParallelUpdates, Mode=TwoWay}"
+                              IsEnabled="{Binding CanEditSelection}" MinHeight="30" Padding="8,4,26,4" Width="111" Margin="0,0,10,0" FontSize="12.5"
+                              AutomationProperties.Name="Parallel updates" ToolTip="How many updates run in parallel. Windows Installer packages still install one at a time."/>
+                    <Button Style="{StaticResource Button.Primary}" Command="{Binding UpdateSelectedCommand}" Padding="12,6" MinWidth="148"
+                            Visibility="{Binding IsUpdating, Converter={StaticResource InvBoolToVis}}" AutomationProperties.Name="{Binding UpdateButtonText}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE896;" Style="{StaticResource Icon}" FontSize="14" Foreground="{DynamicResource Brush.Text.OnAccent}" Margin="0,0,7,0"/>
+                            <TextBlock Text="{Binding UpdateButtonText}"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource Button.Danger}" Content="Cancel updates" Command="{Binding CancelUpdateCommand}" MinWidth="148"
+                            Visibility="{Binding IsUpdating, Converter={StaticResource BoolToVis}}"/>
                 </StackPanel>
-                <Button Grid.Row="1" Grid.Column="1" Style="{StaticResource Button.Primary}" Command="{Binding UpdateSelectedCommand}" MinWidth="200" Padding="18,9">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="&#xE896;" Style="{StaticResource Icon}" FontSize="15" Foreground="{DynamicResource Brush.Text.OnAccent}" />
-                        <TextBlock Margin="9,0,0,0" Text="{Binding SelectedCount, Converter={StaticResource CountLabel}, ConverterParameter='Update selected|Update {0} program|Update {0} programs'}" />
+                <Grid Margin="0,0,4,0">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Visibility="{Binding IsUpdating, Converter={StaticResource InvBoolToVis}}">
+                        <TextBlock Text="{Binding SelectedCount, StringFormat={}{0} selected}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                        <Button Style="{StaticResource Updates.Quiet}" Command="{Binding SelectAllCommand}" ToolTip="Select all visible programs">
+                            <Button.Content>
+                                <TextBlock>
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Text" Value="Select all"/>
+                                            <Style.Triggers><DataTrigger Binding="{Binding HasFilters}" Value="True"><Setter Property="Text" Value="Select visible"/></DataTrigger></Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </Button.Content>
+                        </Button>
+                        <Button Style="{StaticResource Updates.Quiet}" Content="Clear" Command="{Binding SelectNoneCommand}" ToolTip="Clear selection for all programs"/>
+                        <Button Style="{StaticResource Updates.Quiet}" Command="{Binding ExcludeSelectedCommand}" AutomationProperties.Name="Exclude selected"
+                                ToolTip="Exclude selected programs from this and future checks until restored.">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE711;" FontSize="14"/>
+                                <TextBlock x:Name="ExcludeLabel" Text="Exclude selected" Margin="6,0,0,0"/>
+                            </StackPanel>
+                        </Button>
                     </StackPanel>
-                </Button>
-            </Grid>
+                    <DockPanel VerticalAlignment="Center" Visibility="{Binding IsUpdating, Converter={StaticResource BoolToVis}}">
+                        <ProgressBar Value="{Binding OverallProgress, Mode=OneWay}" Maximum="100" Width="92" Height="5" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                        <TextBlock Text="{Binding ActivityMessage}" Style="{StaticResource Cell.Secondary}" ToolTip="{Binding ActivityMessage}" AutomationProperties.LiveSetting="Polite"/>
+                    </DockPanel>
+                </Grid>
+            </DockPanel>
+            <Border Grid.Row="1" Background="{DynamicResource Brush.Card.Background}" BorderBrush="{DynamicResource Brush.Card.Border}" BorderThickness="1" Padding="16"
+                    Width="396" HorizontalAlignment="Right" CornerRadius="8" Visibility="{Binding IsOutputOpen, Converter={StaticResource BoolToVis}}">
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                        <Button DockPanel.Dock="Right" Style="{StaticResource Updates.Quiet}" Content="&#xE711;" FontFamily="{StaticResource Font.Icons}"
+                                Command="{Binding ToggleOutputCommand}" AutomationProperties.Name="Close output"/>
+                        <TextBlock Style="{StaticResource Text.Section}" Text="Update manager output" VerticalAlignment="Center"/>
+                    </DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Text="{Binding StatusText}" TextWrapping="Wrap" Style="{StaticResource Text.Caption}" Margin="0,0,0,8"/>
+                    <TextBlock DockPanel.Dock="Top" Text="{Binding AutoExclusionNote}" TextWrapping="Wrap" Style="{StaticResource Text.Caption}"
+                               Visibility="{Binding AutoExclusionNote, Converter={StaticResource BoolToVis}}" Margin="0,0,0,8"/>
+                    <ListBox Style="{StaticResource ListBox.Flat}" ItemsSource="{Binding LogLines}" FontFamily="{StaticResource Font.Mono}" FontSize="11.5"
+                             Background="{DynamicResource Brush.Code.Background}" ScrollViewer.HorizontalScrollBarVisibility="Auto" AutomationProperties.Name="Update output"/>
+                </DockPanel>
+            </Border>
+            <Border x:Name="Details" DataContext="{x:Null}" Grid.Row="1" Visibility="Collapsed" HorizontalAlignment="Right" Width="358" Padding="16" Style="{StaticResource Card}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,14">
+                            <Button x:Name="CloseDetail" DockPanel.Dock="Right" Style="{StaticResource Updates.Quiet}" Content="&#xE711;" FontFamily="{StaticResource Font.Icons}"
+                                    Click="CloseDetails" AutomationProperties.Name="Close program details"/>
+                            <TextBlock Style="{StaticResource Text.Section}" Text="{Binding Name}" TextWrapping="Wrap"/>
+                        </DockPanel>
+                        <TextBlock Style="{StaticResource Text.Caption}" Text="Package ID"/>
+                        <TextBlock Text="{Binding Id}" TextWrapping="Wrap" Margin="0,1,0,10"/>
+                        <TextBlock Style="{StaticResource Text.Caption}" Text="Source"/>
+                        <TextBlock Text="{Binding SourceLabel}" Margin="0,1,0,10"/>
+                        <TextBlock Style="{StaticResource Text.Caption}" Text="Installed → Available"/>
+                        <TextBlock Margin="0,1,0,12" TextWrapping="Wrap"><Run Text="{Binding Installed, Mode=OneWay}"/> → <Run Text="{Binding Available, Mode=OneWay}" Foreground="{DynamicResource Brush.Success}"/></TextBlock>
+                        <TextBlock Text="{Binding StatusLabel}" Style="{StaticResource Updates.Status}" FontWeight="SemiBold"/>
+                        <TextBlock Text="{Binding Status}" Style="{StaticResource Text.Body}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                        <Button Content="{Binding LastResultNote}" Style="{StaticResource Button.Link}" Margin="0,6,0,0" HorizontalAlignment="Left"
+                                Command="{Binding DataContext.OpenHistoryEntryCommand, ElementName=Workspace}" CommandParameter="{Binding}"
+                                Visibility="{Binding HasLastResultNote, Converter={StaticResource BoolToVis}}"/>
+                        <WrapPanel Margin="0,20,0,0">
+                            <CheckBox Content="Selected" Margin="0,0,14,0" VerticalAlignment="Center" IsChecked="{Binding IsSelected, Mode=TwoWay}" IsEnabled="{Binding DataContext.CanEditSelection, ElementName=Workspace}"/>
+                            <Button Content="Exclude" Style="{StaticResource Updates.Action}" Command="{Binding DataContext.ExcludeItemCommand, ElementName=Workspace}" CommandParameter="{Binding}"/>
+                        </WrapPanel>
+                        <Button Content="Open package page" Style="{StaticResource Button.Link}" HorizontalAlignment="Left" Margin="0,16,0,0"
+                                Command="{Binding DataContext.OpenPackagePageCommand, ElementName=Workspace}" CommandParameter="{Binding}"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
         </Grid>
 
         <!-- ═══ History tab (SH1·1, SH1·3–SH1·5, SH1·7) ═══ -->
@@ -233,15 +530,16 @@
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
-            <!-- Filters, search, export, clear -->
-            <DockPanel Grid.Row="0" Margin="0,12,0,0" LastChildFill="False">
-                <ComboBox DockPanel.Dock="Left" Width="170" ItemsSource="{Binding HistoryFilters}" SelectedItem="{Binding HistoryFilter, Mode=TwoWay}" ToolTip="Filter update history by result" AutomationProperties.Name="History result filter" />
-                <Button DockPanel.Dock="Right" Style="{StaticResource Button.Ghost}" Content="Clear history…" Command="{Binding ClearHistoryCommand}" IsEnabled="{Binding CanClearHistory}" Margin="8,0,0,0" Foreground="{DynamicResource Brush.Danger}" />
-                <Button DockPanel.Dock="Right" Style="{StaticResource Button.Secondary}" Content="Export CSV" Command="{Binding ExportHistoryCommand}" Margin="8,0,0,0" />
-                <TextBox DockPanel.Dock="Right" Style="{StaticResource TextBox.Search}" Width="220" Tag="Search history…" Text="{Binding HistorySearch, UpdateSourceTrigger=PropertyChanged, Delay=150}" />
+            <DockPanel Grid.Row="0" Margin="0,4" LastChildFill="True">
+                <Button DockPanel.Dock="Right" Style="{StaticResource Updates.Quiet}" Content="Clear history…" Command="{Binding ClearHistoryCommand}" IsEnabled="{Binding CanClearHistory}" Margin="8,0,0,0" Foreground="{DynamicResource Brush.Danger.Text}"/>
+                <Button DockPanel.Dock="Right" Style="{StaticResource Updates.Action}" Content="Export CSV" Command="{Binding ExportHistoryCommand}"/>
+                <TextBlock Text="Last 7 days" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding RecentSummary}" ToolTip="{Binding RecentSummary}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,8,0"/>
             </DockPanel>
 
             <StackPanel Grid.Row="1">
+                <TextBlock Style="{StaticResource Updates.Notice}" Text="{Binding RetryMessage}"
+                           Visibility="{Binding RetryMessage, Converter={StaticResource BoolToVis}}"/>
                 <Border Margin="0,10,0,0" Padding="14,9" CornerRadius="8" Background="{DynamicResource Brush.Warning.Subtle}" Visibility="{Binding HasHistoryPersistenceError, Converter={StaticResource BoolToVis}}">
                     <DockPanel>
                         <Button DockPanel.Dock="Right" Content="Retry" Style="{StaticResource Button.Secondary}" Command="{Binding RetryHistoryPersistenceCommand}" Margin="12,0,0,0" />
@@ -256,7 +554,7 @@
                 </Border>
             </StackPanel>
 
-            <Grid Grid.Row="2" Margin="0,10,0,0">
+            <Grid Grid.Row="2" Margin="0,2,0,0">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
@@ -264,7 +562,7 @@
 
                 <Border Style="{StaticResource Card}" Padding="0">
                     <Grid>
-                        <DataGrid Style="{StaticResource DataGrid.Flat}" ItemsSource="{Binding HistoryView}" SelectedItem="{Binding SelectedHistoryItem, Mode=TwoWay}"
+                        <DataGrid x:Name="HistoryGrid" SizeChanged="HistorySizeChanged" Style="{StaticResource DataGrid.Flat}" ItemsSource="{Binding HistoryView}" ColumnHeaderHeight="32" ColumnHeaderStyle="{StaticResource Updates.Header}" CellStyle="{StaticResource Updates.Cell}" RowStyle="{StaticResource Updates.Row}" SelectedItem="{Binding SelectedHistoryItem, Mode=TwoWay}"
                                   Visibility="{Binding HasHistoryRows, Converter={StaticResource BoolToVis}}" CanUserSortColumns="False">
                             <DataGrid.GroupStyle>
                                 <GroupStyle>
@@ -276,30 +574,27 @@
                                 </GroupStyle>
                             </DataGrid.GroupStyle>
                             <DataGrid.Columns>
-                                <DataGridTemplateColumn Header="When" Width="70">
+                                <DataGridTemplateColumn Header="When" Width="70" MinWidth="70">
                                     <DataGridTemplateColumn.CellTemplate><DataTemplate DataType="{x:Type vm:UpdateHistoryItemViewModel}"><TextBlock Text="{Binding Time}" Style="{StaticResource Cell.Secondary}" /></DataTemplate></DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
-                                <DataGridTemplateColumn Header="Program" Width="*" MinWidth="180">
+                                <DataGridTemplateColumn x:Name="HistoryProgram" Header="Program" Width="*" MinWidth="150">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate DataType="{x:Type vm:UpdateHistoryItemViewModel}">
-                                            <StackPanel>
-                                                <TextBlock Text="{Binding Name}" Style="{StaticResource Cell.Primary}" />
-                                                <TextBlock Text="{Binding PackageId}" Style="{StaticResource Cell.Secondary}" FontSize="11" />
-                                            </StackPanel>
+                                            <TextBlock Text="{Binding Name}" Style="{StaticResource Cell.Primary}" ToolTip="{Binding PackageId}"/>
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
-                                <DataGridTemplateColumn Header="Version" Width="230">
+                                <DataGridTemplateColumn x:Name="HistoryVersions" Header="Version" Width="1.1*" MinWidth="155">
                                     <DataGridTemplateColumn.CellTemplate><DataTemplate DataType="{x:Type vm:UpdateHistoryItemViewModel}"><TextBlock Text="{Binding VersionChange}" Style="{StaticResource Cell.Secondary}" ToolTip="{Binding VersionChange}" /></DataTemplate></DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
-                                <DataGridTemplateColumn Header="Result" Width="190">
+                                <DataGridTemplateColumn Header="Result" Width="154" MinWidth="154">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate DataType="{x:Type vm:UpdateHistoryItemViewModel}">
                                             <Border Style="{StaticResource Pill.Outcome}"><TextBlock Text="{Binding Result}" Style="{StaticResource Pill.Outcome.Text}" /></Border>
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
-                                <DataGridTemplateColumn Header="Took" Width="80">
+                                <DataGridTemplateColumn Header="Took" Width="68" MinWidth="68">
                                     <DataGridTemplateColumn.CellTemplate><DataTemplate DataType="{x:Type vm:UpdateHistoryItemViewModel}"><TextBlock Text="{Binding Took}" Style="{StaticResource Cell.Secondary}" /></DataTemplate></DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
                             </DataGrid.Columns>
@@ -320,7 +615,7 @@
                 </Border>
 
                 <!-- Details of one update (SH1·3) -->
-                <Border Grid.Column="1" Width="380" Margin="12,0,0,0" Style="{StaticResource Card}" Padding="0" Visibility="{Binding HasSelectedHistoryItem, Converter={StaticResource BoolToVis}}">
+                <Border x:Name="HistoryDetails" Grid.Column="1" Width="380" HorizontalAlignment="Right" Margin="12,0,0,0" Style="{StaticResource Card}" Padding="0" Visibility="{Binding HasSelectedHistoryItem, Converter={StaticResource BoolToVis}}">
                     <Grid DataContext="{Binding SelectedHistoryItem}">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
@@ -370,7 +665,7 @@
                 </Border>
             </Grid>
 
-            <DockPanel Grid.Row="3" Margin="0,10,0,0">
+            <DockPanel Grid.Row="3" Margin="0,8">
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                     <Button Content="Refresh history" Command="{Binding RefreshHistoryCommand}" Style="{StaticResource Button.Link}" />
                     <Button Content="History settings" Command="{Binding HistorySettingsCommand}" Style="{StaticResource Button.Link}" Margin="8,0,0,0" />

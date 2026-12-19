@@ -65,11 +65,12 @@ public sealed class UpdateHistoryItemViewModel
 
 public sealed partial class SoftwareUpdaterViewModel
 {
-    /// <summary>"Updates" or "History" (design SH1 choice H1: the history is a tab of this page).</summary>
+    /// <summary>The Available ("Updates"), "History" and "Excluded" tabs share the same updater.</summary>
     [ObservableProperty] private string _selectedTab = "Updates";
     /// <summary>All · Updated · Failed · Cancelled.</summary>
     [ObservableProperty] private string _historyFilter = "All";
     [ObservableProperty] private string _historySearch = "";
+    [ObservableProperty] private string? _retryMessage;
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSelectedHistoryItem))]
     [NotifyPropertyChangedFor(nameof(CanRetrySelected))]
@@ -121,8 +122,11 @@ public sealed partial class SoftwareUpdaterViewModel
     partial void OnRecentSummaryChanged(string? value) => OnPropertyChanged(nameof(HasRecentSummary));
     partial void OnHistoryFilterChanged(string value) => RebuildHistory();
     partial void OnHistorySearchChanged(string value) => RebuildHistory();
+    partial void OnSelectedHistoryItemChanged(UpdateHistoryItemViewModel? value) => RetryMessage = null;
     partial void OnSelectedTabChanged(string value)
     {
+        RetryMessage = null;
+        IsOutputOpen = false;
         if (value == "History")
         {
             _ = RefreshHistoryAsync();
@@ -169,14 +173,14 @@ public sealed partial class SoftwareUpdaterViewModel
         OnPropertyChanged(nameof(HasHistoryPersistenceError));
         OnPropertyChanged(nameof(CanClearHistory));
 
-        var running = _liveEntries.Values.Select(e => e.PackageId).ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (var item in Items)
         {
-            if (item.IsUpdating || running.Contains(item.Id)) continue;
+            if (item.IsUpdating || _liveEntries.Values.Any(e =>
+                string.Equals(e.PackageId, item.Id, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(e.Source, item.Source, StringComparison.OrdinalIgnoreCase))) continue;
             var last = SoftwareUpdateHistory.LatestFor(saved.Where(e =>
                 string.Equals(e.Source ?? "winget", item.Source, StringComparison.OrdinalIgnoreCase)), item.Id);
-            item.LastResultNote = SoftwareUpdateHistory.LastResultNote(last, now);
-            item.LastHistoryId = last?.Id;
+            item.ApplyHistory(last, now);
         }
     }
 
@@ -213,24 +217,34 @@ public sealed partial class SoftwareUpdaterViewModel
             return;
         }
         if (SelectedHistoryItem is not { CanRetry: true } row || IsBusy || IsUpdating) return;
+        RetryMessage = null;
         var entry = row.Entry;
         // Recheck the source and installed version, and honour exclusions changed since this attempt.
         await CheckAsync();
-        if (Error != null || IsBusy || IsUpdating) return;
+        if (Error != null || IsBusy || IsUpdating)
+        {
+            RetryMessage = Error;
+            return;
+        }
         var source = entry.Source ?? "winget";
         var target = Items.FirstOrDefault(i => string.Equals(i.Id, entry.PackageId, StringComparison.OrdinalIgnoreCase)
             && string.Equals(i.Source, source, StringComparison.OrdinalIgnoreCase));
-        SelectedHistoryItem = null;
-        SelectedTab = "Updates";
+        // Stay on History when the package cannot be retried. Clearing the previous
+        // filters here would make unrelated hidden checkmarks actionable.
         if (target is null)
         {
             StatusText = Exclusions.Any(e => e.Matches(entry.PackageId, source))
-                ? "To retry, open Excluded software and choose Restore selected."
+                ? "To retry, open Excluded and choose Restore selected."
                 : "No eligible update was found for this package and source. It may already be current, unavailable or excluded.";
+            RetryMessage = StatusText;
             return;
         }
-        foreach (var item in Items) item.IsSelected = ReferenceEquals(item, target);
-        StatusText = $"Latest update found for {target.Name}. Review it and choose Update selected.";
+        SelectNone();
+        ClearFilters();
+        target.IsSelected = true;
+        SelectedHistoryItem = null;
+        SelectedTab = "Updates";
+        StatusText = $"Latest update found for {target.Name}. Review it and choose Update 1 program.";
     }
 
     [RelayCommand]
