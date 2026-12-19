@@ -10,6 +10,7 @@
                 <!-- DataGrid.xaml merges Controls.xaml, which merges Converters.xaml. -->
                 <ResourceDictionary Source="Styles/DataGrid.xaml" />
                 <ResourceDictionary Source="Views/ViewMappings.xaml" />
+                <ResourceDictionary Source="Views/HeaderToolbars.xaml" />
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
     </Application.Resources>

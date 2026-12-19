@@ -1,0 +1,64 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:vm="clr-namespace:Evict.App.ViewModels"
+                    xmlns:views="clr-namespace:Evict.App.Views">
+
+    <!-- Search and buttons of the three Apps pages. The main window shows the strip of the open page on the
+         same line as the Programs / Store apps / Browser extensions tabs, so the list below gets that line. -->
+    <DataTemplate x:Key="Toolbar.Programs" DataType="{x:Type vm:ProgramsViewModel}">
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <TextBox Style="{StaticResource TextBox.Search}" Width="260" MinHeight="32" Tag="Search name, publisher, version…"
+                     Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=150}" AutomationProperties.Name="Search programs" />
+            <Button Style="{StaticResource Button.Secondary}" Command="{Binding RefreshCommand}" ToolTip="Reload the program list" Margin="8,0,0,0" Padding="10,6" MinHeight="32">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="&#xE72C;" Style="{StaticResource Icon}" FontSize="14" Foreground="{DynamicResource Brush.Text.Primary}" />
+                    <TextBlock Text="Refresh" Margin="7,0,0,0" />
+                </StackPanel>
+            </Button>
+            <ToggleButton Style="{StaticResource Button.Chip}" IsChecked="{Binding ShowDetails}" Margin="8,0,0,0" MinHeight="32"
+                          ToolTip="Show a program's details when you click it" AutomationProperties.Name="Show details when a program is clicked">
+                <TextBlock Text="&#xE8A0;" Style="{StaticResource Icon}" FontSize="14" Foreground="{Binding RelativeSource={RelativeSource AncestorType=ToggleButton}, Path=Foreground}" />
+            </ToggleButton>
+            <ToggleButton Style="{StaticResource Button.Chip}" Margin="8,0,0,0" MinHeight="32" ToolTip="Easy Uninstall widget: drag a target onto any program window"
+                          IsChecked="{Binding DataContext.IsWidgetVisible, RelativeSource={RelativeSource AncestorType=Window}, Mode=OneWay}"
+                          Command="{Binding DataContext.ToggleWidgetCommand, RelativeSource={RelativeSource AncestorType=Window}}">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="&#xE81D;" Style="{StaticResource Icon}" FontSize="14" Foreground="{Binding RelativeSource={RelativeSource AncestorType=ToggleButton}, Path=Foreground}" />
+                    <TextBlock Text="Easy Uninstall" Margin="6,0,0,0" />
+                </StackPanel>
+            </ToggleButton>
+        </StackPanel>
+    </DataTemplate>
+
+    <DataTemplate x:Key="Toolbar.WindowsApps" DataType="{x:Type vm:WindowsAppsViewModel}">
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <TextBox Style="{StaticResource TextBox.Search}" Width="240" MinHeight="32" Tag="Search apps…"
+                     Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=150}" AutomationProperties.Name="Search Store apps" />
+            <Button Style="{StaticResource Button.Secondary}" Command="{Binding RefreshCommand}" ToolTip="Reload the app list" Margin="8,0,0,0" Padding="10,6" MinHeight="32">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="&#xE72C;" Style="{StaticResource Icon}" FontSize="14" Foreground="{DynamicResource Brush.Text.Primary}" />
+                    <TextBlock Text="Refresh" Margin="7,0,0,0" />
+                </StackPanel>
+            </Button>
+        </StackPanel>
+    </DataTemplate>
+
+    <DataTemplate x:Key="Toolbar.Extensions" DataType="{x:Type vm:BrowserExtensionsViewModel}">
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <TextBox Style="{StaticResource TextBox.Search}" Width="240" MinHeight="32" Tag="Search extensions…"
+                     Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=150}" AutomationProperties.Name="Search browser extensions" />
+            <ToggleButton Style="{StaticResource Button.Chip}" IsChecked="{Binding ShowBuiltIn}" Content="Show built-in" Margin="8,0,0,0" MinHeight="32" />
+            <Button Style="{StaticResource Button.Secondary}" Command="{Binding RefreshCommand}" ToolTip="Reload the extension list" Margin="8,0,0,0" Padding="10,6" MinHeight="32">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="&#xE72C;" Style="{StaticResource Icon}" FontSize="14" Foreground="{DynamicResource Brush.Text.Primary}" />
+                    <TextBlock Text="Refresh" Margin="7,0,0,0" />
+                </StackPanel>
+            </Button>
+        </StackPanel>
+    </DataTemplate>
+
+    <!-- Every other page: nothing beside the tabs. -->
+    <DataTemplate x:Key="Toolbar.None" />
+
+    <views:HeaderToolbarSelector x:Key="HeaderToolbars" />
+</ResourceDictionary>
