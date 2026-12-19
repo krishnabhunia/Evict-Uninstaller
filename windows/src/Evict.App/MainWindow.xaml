@@ -21,6 +21,38 @@
         <WindowChrome CaptionHeight="56" ResizeBorderThickness="6" GlassFrameThickness="0,0,0,1" CornerRadius="0" UseAeroCaptionButtons="False" NonClientFrameEdges="None" />
     </WindowChrome.WindowChrome>
 
+    <Window.Resources>
+        <!-- Updates supplies its own header. A notice can then be the first row in
+             the chrome, so keep its actions clickable and clear of the caption. -->
+        <Style x:Key="ShellNotice" TargetType="Border">
+            <Setter Property="Margin" Value="28,0,28,10" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding CurrentKey}" Value="{x:Static vm:PageKey.SoftwareUpdater}">
+                    <Setter Property="Margin" Value="20,6,180,4" />
+                    <Setter Property="WindowChrome.IsHitTestVisibleInChrome" Value="True" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="RailIcon" TargetType="ButtonBase" BasedOn="{StaticResource Button.Ghost}">
+            <Setter Property="FontFamily" Value="{StaticResource Font.Icons}" />
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="Width" Value="36" />
+            <Setter Property="Height" Value="36" />
+            <Setter Property="Margin" Value="0,2" />
+            <Setter Property="Foreground" Value="{DynamicResource Brush.Nav.Icon}" />
+            <Setter Property="WindowChrome.IsHitTestVisibleInChrome" Value="True" />
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource Brush.Nav.Hover}" />
+                    <Setter Property="Foreground" Value="{DynamicResource Brush.Nav.SelectedText}" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <!-- The default view groups buttons under headings. The narrow rail
+             uses the same navigation objects without group headers. -->
+        <CollectionViewSource x:Key="IconNavItems" Source="{Binding NavItems}" />
+    </Window.Resources>
+
     <Grid Margin="{Binding WindowState, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource MaxMargin}}">
 
         <!-- ═══ Body (scaled by the text-size setting; scrolls when the zoomed body no longer fits) ═══ -->
@@ -28,19 +60,24 @@
                       ScrollChanged="OnBodyScrollChanged" Focusable="False" PanningMode="None">
         <Grid x:Name="Body" HorizontalAlignment="Left" VerticalAlignment="Top" Background="{DynamicResource Brush.Window.Background}">
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="232" />
+            <ColumnDefinition Width="Auto" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
         <!-- ═══ Menu (RD1 N1): Home · Apps · Updates · Clean · History, Settings at the bottom ═══ -->
-        <Border Grid.Column="0" Background="{DynamicResource Brush.Sidebar.Background}" BorderBrush="{DynamicResource Brush.Sidebar.Border}" BorderThickness="0,0,1,0">
-            <DockPanel>
-                <!-- Logo, name and version (the version is always visible in the main window), a "Beta" chip on test
+        <Border x:Name="Navigation" Grid.Column="0" Background="{DynamicResource Brush.Sidebar.Background}" BorderBrush="{DynamicResource Brush.Sidebar.Border}" BorderThickness="0,0,1,0">
+            <Grid>
+            <DockPanel x:Name="FullNavigation" Width="231">
+                <!-- Logo, name and version (also accessible with F1), a "Beta" chip on test
                      builds and the ⓘ Info button (IN1). A long beta version moves with its chip and ⓘ to a second line. -->
                 <WrapPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="22,18,12,0" MinHeight="30">
                     <StackPanel Orientation="Horizontal" Height="30">
                         <Image Source="pack://application:,,,/Assets/app-256.png" Width="24" Height="24" RenderOptions.BitmapScalingMode="HighQuality" VerticalAlignment="Center" />
                         <TextBlock Text="Evict" FontSize="17" FontWeight="Bold" Margin="10,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource Brush.Sidebar.BrandText}" />
+                        <Button Style="{StaticResource RailIcon}" Content="&#xE700;" Click="ToggleSidebar" Margin="40,0,0,0"
+                                Height="28" MinHeight="0" Padding="4" FontSize="14"
+                                Visibility="{Binding CurrentKey, Converter={StaticResource EqualsToVis}, ConverterParameter=SoftwareUpdater}"
+                                ToolTip="Collapse sidebar" AutomationProperties.Name="Collapse sidebar" />
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" Height="30" Margin="8,0,0,0">
                         <Border Background="{DynamicResource Brush.Surface.Sunken}" BorderBrush="{DynamicResource Brush.Card.Border}" BorderThickness="1" CornerRadius="7" Padding="6,0" Margin="0,1,0,0" VerticalAlignment="Center"
@@ -59,10 +96,26 @@
 
                 <Button DockPanel.Dock="Top" Style="{StaticResource Button.RailSearch}" Command="{Binding OpenSearchCommand}" Margin="14,18,14,12"
                         ToolTip="Search programs, tools, pages and settings (Ctrl+K)" AutomationProperties.Name="Search (Ctrl+K)" />
+                <Border DockPanel.Dock="Top" Visibility="{Binding CurrentKey, Converter={StaticResource EqualsToVis}, ConverterParameter=SoftwareUpdater}">
+                    <Button Command="{Binding OpenUpdatesCommand}" Style="{StaticResource Button.Update}" Margin="10,0"
+                            Visibility="{Binding HasAvailableUpdate, Converter={StaticResource BoolToVis}}" ToolTip="{Binding UpdateBannerText}"
+                            AutomationProperties.Name="{Binding AvailableUpdateButtonText}">
+                        <TextBlock Text="{Binding AvailableUpdateButtonText}" TextTrimming="CharacterEllipsis" />
+                    </Button>
+                </Border>
 
                 <!-- Bottom: Settings, then who Evict runs as. -->
                 <StackPanel DockPanel.Dock="Bottom" Margin="0,6,0,14">
                     <TextBlock Text="PREFERENCES" Foreground="{DynamicResource Brush.Nav.GroupHeading}" FontSize="10" FontWeight="Bold" Margin="24,9,12,7" />
+                    <Button x:Name="ThemeButton" Click="ToggleTheme" Style="{StaticResource RailIcon}" Width="Auto" Height="38"
+                            HorizontalContentAlignment="Left" Margin="12,1" Padding="10,0"
+                            Visibility="{Binding CurrentKey, Converter={StaticResource EqualsToVis}, ConverterParameter=SoftwareUpdater}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE708;" VerticalAlignment="Center" />
+                            <TextBlock x:Name="ThemeLabel" FontFamily="{StaticResource Font.Body}" FontSize="13.5"
+                                       Margin="12,0,0,0" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
                     <RadioButton DataContext="{Binding SettingsNav}" Style="{StaticResource Button.Nav}" GroupName="MainNav" Content="{Binding Title}"
                                  IsChecked="{Binding IsSelected, Mode=TwoWay}" />
                     <Border Style="{StaticResource Divider}" Margin="22,10,22,10" />
@@ -71,8 +124,19 @@
                         <Ellipse Width="8" Height="8" Fill="{DynamicResource Brush.Success}" VerticalAlignment="Center" />
                         <TextBlock Text="Running as administrator" FontSize="12" Margin="8,0,0,0" Foreground="{DynamicResource Brush.Text.Secondary}" />
                     </StackPanel>
-                    <Button Style="{StaticResource Button.Secondary}" Command="{Binding RestartAsAdministratorCommand}" HorizontalAlignment="Stretch" Margin="14,0"
+                    <Button Command="{Binding RestartAsAdministratorCommand}" HorizontalAlignment="Stretch"
                             Visibility="{Binding IsElevated, Converter={StaticResource InvBoolToVis}}">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource Button.Secondary}">
+                                <Setter Property="Margin" Value="14,0" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding CurrentKey}" Value="{x:Static vm:PageKey.SoftwareUpdater}">
+                                        <Setter Property="Margin" Value="8,0" />
+                                        <Setter Property="Padding" Value="4,7" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="&#xE7EF;" Style="{StaticResource Icon}" FontSize="14" Foreground="{DynamicResource Brush.Accent}" />
                             <TextBlock Text="Restart as administrator" Margin="8,0,0,0" />
@@ -101,6 +165,36 @@
                     </ItemsControl>
                 </ScrollViewer>
             </DockPanel>
+            <DockPanel x:Name="IconNavigation" Width="51" Visibility="Collapsed">
+                <Button x:Name="ShowSidebarButton" DockPanel.Dock="Top" Style="{StaticResource RailIcon}" Content="&#xE700;"
+                        Click="ToggleSidebar" ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="Show sidebar" Margin="0,8,0,10" />
+                <Button DockPanel.Dock="Top" Style="{StaticResource RailIcon}" Content="&#xE721;" Command="{Binding OpenSearchCommand}"
+                        ToolTip="Search (Ctrl+K)" AutomationProperties.Name="Search (Ctrl+K)" />
+                <Button DockPanel.Dock="Bottom" Style="{StaticResource RailIcon}" Content="&#xE713;" Command="{Binding NavigateToCommand}"
+                        CommandParameter="{x:Static vm:PageKey.Settings}" ToolTip="Settings" AutomationProperties.Name="Settings" Margin="0,10" />
+                <Button DockPanel.Dock="Bottom" Style="{StaticResource RailIcon}" Content="&#xE708;" Click="ToggleTheme"
+                        ToolTip="{Binding Text, ElementName=ThemeLabel}" AutomationProperties.Name="{Binding Text, ElementName=ThemeLabel}" />
+                <ItemsControl ItemsSource="{Binding Source={StaticResource IconNavItems}}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type vm:NavItemViewModel}">
+                            <RadioButton Content="{Binding Glyph}" GroupName="IconNav" IsChecked="{Binding IsSelected, Mode=TwoWay}"
+                                         ToolTip="{Binding Title}" AutomationProperties.Name="{Binding Title}">
+                                <RadioButton.Style>
+                                    <Style TargetType="RadioButton" BasedOn="{StaticResource RailIcon}">
+                                        <Style.Triggers>
+                                            <Trigger Property="IsChecked" Value="True">
+                                                <Setter Property="Background" Value="{DynamicResource Brush.Nav.Selected}" />
+                                                <Setter Property="Foreground" Value="{DynamicResource Brush.Accent}" />
+                                            </Trigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </RadioButton.Style>
+                            </RadioButton>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </DockPanel>
+            </Grid>
         </Border>
 
         <!-- ═══ Content ═══ -->
@@ -117,7 +211,8 @@
             </Grid.RowDefinitions>
 
             <!-- Page header: title + subtitle; "Update to vX" top-right, only when an update exists. -->
-            <DockPanel Grid.Row="0" Margin="28,16,150,12" MinHeight="48">
+            <DockPanel Grid.Row="0" Margin="28,16,150,12" MinHeight="48"
+                       Visibility="{Binding CurrentKey, Converter={StaticResource NotEqualsToVis}, ConverterParameter=SoftwareUpdater}">
                 <Button DockPanel.Dock="Right" Command="{Binding OpenUpdatesCommand}" Style="{StaticResource Button.Update}"
                         Visibility="{Binding HasAvailableUpdate, Converter={StaticResource BoolToVis}}" ToolTip="{Binding UpdateBannerText}"
                         VerticalAlignment="Top" WindowChrome.IsHitTestVisibleInChrome="True" AutomationProperties.Name="{Binding AvailableUpdateButtonText}">
@@ -157,7 +252,7 @@
             </Border>
 
             <!-- Generic notice (background results when no tray icon is shown) -->
-            <Border Grid.Row="2" Background="{DynamicResource Brush.Header.Background}" BorderBrush="{DynamicResource Brush.Card.Border}" BorderThickness="1" CornerRadius="12" Padding="16,8" Margin="28,0,28,10"
+            <Border Grid.Row="2" Background="{DynamicResource Brush.Header.Background}" BorderBrush="{DynamicResource Brush.Card.Border}" BorderThickness="1" CornerRadius="12" Padding="16,8" Style="{StaticResource ShellNotice}"
                     Visibility="{Binding HasNotice, Converter={StaticResource BoolToVis}}">
                 <DockPanel>
                     <Button DockPanel.Dock="Right" Style="{StaticResource Button.Ghost}" Content="&#xE8BB;" FontFamily="{StaticResource Font.Icons}" FontSize="10" Padding="8,4"
@@ -170,7 +265,7 @@
             </Border>
 
             <!-- Installer detected prompt -->
-            <Border Grid.Row="3" Background="{DynamicResource Brush.Info.Subtle}" BorderBrush="{DynamicResource Brush.Card.Border}" BorderThickness="1" CornerRadius="12" Padding="16,8" Margin="28,0,28,10"
+            <Border Grid.Row="3" Background="{DynamicResource Brush.Info.Subtle}" BorderBrush="{DynamicResource Brush.Card.Border}" BorderThickness="1" CornerRadius="12" Padding="16,8" Style="{StaticResource ShellNotice}"
                     Visibility="{Binding ShowInstallerBanner, Converter={StaticResource BoolToVis}}">
                 <DockPanel>
                     <Button DockPanel.Dock="Right" Style="{StaticResource Button.Ghost}" Content="&#xE8BB;" FontFamily="{StaticResource Font.Icons}" FontSize="10" Padding="8,4"
@@ -182,7 +277,7 @@
             </Border>
 
             <!-- Update available banner -->
-            <Border Grid.Row="4" Background="{DynamicResource Brush.Accent.Subtle}" BorderBrush="{DynamicResource Brush.Card.Border}" BorderThickness="1" CornerRadius="12" Padding="16,8" Margin="28,0,28,10"
+            <Border Grid.Row="4" Background="{DynamicResource Brush.Accent.Subtle}" BorderBrush="{DynamicResource Brush.Card.Border}" BorderThickness="1" CornerRadius="12" Padding="16,8" Style="{StaticResource ShellNotice}"
                     Visibility="{Binding ShowUpdateBanner, Converter={StaticResource BoolToVis}}">
                 <DockPanel>
                     <Button DockPanel.Dock="Right" Style="{StaticResource Button.Ghost}" Content="&#xE8BB;" FontFamily="{StaticResource Font.Icons}" FontSize="10" Padding="8,4"
@@ -195,7 +290,7 @@
             </Border>
 
             <!-- "Updated" notice (first start after a self-update) -->
-            <Border Grid.Row="5" Background="{DynamicResource Brush.Success.Subtle}" BorderBrush="{DynamicResource Brush.Card.Border}" BorderThickness="1" CornerRadius="12" Padding="16,8" Margin="28,0,28,10"
+            <Border Grid.Row="5" Background="{DynamicResource Brush.Success.Subtle}" BorderBrush="{DynamicResource Brush.Card.Border}" BorderThickness="1" CornerRadius="12" Padding="16,8" Style="{StaticResource ShellNotice}"
                     Visibility="{Binding ShowUpdatedNotice, Converter={StaticResource BoolToVis}}">
                 <DockPanel>
                     <Button DockPanel.Dock="Right" Style="{StaticResource Button.Ghost}" Content="&#xE8BB;" FontFamily="{StaticResource Font.Icons}" FontSize="10" Padding="8,4"
@@ -207,7 +302,7 @@
             </Border>
 
             <!-- Admin banner -->
-            <Border Grid.Row="6" Background="{DynamicResource Brush.Warning.Subtle}" BorderBrush="{DynamicResource Brush.Card.Border}" BorderThickness="1" CornerRadius="12" Padding="16,8" Margin="28,0,28,10"
+            <Border Grid.Row="6" Background="{DynamicResource Brush.Warning.Subtle}" BorderBrush="{DynamicResource Brush.Card.Border}" BorderThickness="1" CornerRadius="12" Padding="16,8" Style="{StaticResource ShellNotice}"
                     Visibility="{Binding ShowAdminBanner, Converter={StaticResource BoolToVis}}">
                 <DockPanel>
                     <Button DockPanel.Dock="Right" Style="{StaticResource Button.Ghost}" Content="&#xE8BB;" FontFamily="{StaticResource Font.Icons}" FontSize="10" Padding="8,4"
@@ -219,7 +314,8 @@
                 </DockPanel>
             </Border>
 
-            <ContentControl Grid.Row="7" Content="{Binding CurrentPage}" Focusable="False" />
+            <ContentControl x:Name="PageHost" Grid.Row="7" DataContext="{Binding CurrentPage}" Content="{Binding}"
+                            DataContextChanged="OnPageChanged" Focusable="False" />
         </Grid>
         </Grid>
         </ScrollViewer>

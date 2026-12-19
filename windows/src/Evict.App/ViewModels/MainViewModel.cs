@@ -288,7 +288,7 @@ public sealed partial class MainViewModel : ObservableObject
             PageKey.Programs => new ProgramsViewModel(_services, this),
             PageKey.WindowsApps => new WindowsAppsViewModel(_services),
             PageKey.BrowserExtensions => new BrowserExtensionsViewModel(_services),
-            PageKey.SoftwareUpdater => WithUpdateBadge(new SoftwareUpdaterViewModel(_services)),
+            PageKey.SoftwareUpdater => WithUpdateBadge(new SoftwareUpdaterViewModel(_services, _pages.GetValueOrDefault(PageKey.Programs) as ProgramsViewModel)),
             PageKey.InstallMonitor => new InstallMonitorViewModel(_services, this),
             PageKey.Tools => new ToolsViewModel(_services, this),
             PageKey.History => new HistoryViewModel(_services, this),

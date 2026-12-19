@@ -32,6 +32,7 @@ public sealed partial class UpgradeItemViewModel : ObservableObject
 public sealed partial class SoftwareUpdaterViewModel : ObservableObject, IActivatable
 {
     private readonly AppServices _services;
+    private readonly ProgramsViewModel? _programs;
     private bool _loaded;
     private IReadOnlyList<UpgradablePackage> _lastPackages = Array.Empty<UpgradablePackage>();
     public ObservableCollection<SoftwareUpdateExclusion> Exclusions { get; } = new();
@@ -60,9 +61,11 @@ public sealed partial class SoftwareUpdaterViewModel : ObservableObject, IActiva
 
     private CancellationTokenSource? _cts;
 
-    public SoftwareUpdaterViewModel(AppServices services)
+    public SoftwareUpdaterViewModel(AppServices services, ProgramsViewModel? programs = null)
     {
         _services = services;
+        _programs = programs;
+        AvailableView = new ListCollectionView(Items) { Filter = MatchesAvailable };
         UpdaterAvailable = _services.SoftwareUpdates.IsAvailable;
         foreach (var exclusion in services.Settings.Current.SoftwareUpdateExclusions ?? new())
             Exclusions.Add(exclusion);
@@ -78,7 +81,10 @@ public sealed partial class SoftwareUpdaterViewModel : ObservableObject, IActiva
     [ObservableProperty] private string? _scanWarning;
     [ObservableProperty] private bool _updaterAvailable;
     [ObservableProperty] private bool _includeUnknown;
-    [ObservableProperty] private int _selectedCount;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSelection))]
+    [NotifyPropertyChangedFor(nameof(UpdateButtonText))]
+    private int _selectedCount;
     [ObservableProperty] private string? _error;
     [ObservableProperty] private DateTime? _lastChecked;
 
@@ -123,6 +129,7 @@ public sealed partial class SoftwareUpdaterViewModel : ObservableObject, IActiva
         SelectAllCommand.NotifyCanExecuteChanged();
         SelectNoneCommand.NotifyCanExecuteChanged();
         ExcludeSelectedCommand.NotifyCanExecuteChanged();
+        ExcludeItemCommand.NotifyCanExecuteChanged();
         ManageExclusionsCommand.NotifyCanExecuteChanged();
     }
 
@@ -155,6 +162,7 @@ public sealed partial class SoftwareUpdaterViewModel : ObservableObject, IActiva
         finally
         {
             IsBusy = false;
+            ActivityMessage = null;
             OnPropertyChanged(nameof(Summary));
             OnPropertyChanged(nameof(LastCheckedText));
         }
@@ -162,12 +170,19 @@ public sealed partial class SoftwareUpdaterViewModel : ObservableObject, IActiva
 
     private void ItemChanged(object? s, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(UpgradeItemViewModel.IsSelected)) UpdateSelection();
+        if (e.PropertyName == nameof(UpgradeItemViewModel.IsSelected) && !_changingSelection)
+            UpdateSelection();
+        if (e.PropertyName == nameof(UpgradeItemViewModel.StatusLabel)
+            && (StatusFilter != AllStatuses || !string.IsNullOrWhiteSpace(SearchText)))
+            RefreshAvailable();
     }
 
     private void UpdateSelection()
     {
-        SelectedCount = Items.Count(i => i.IsSelected);
+        SelectedCount = SelectedVisible.Count();
+        OnPropertyChanged(nameof(AllVisibleSelected));
+        OnPropertyChanged(nameof(VisibleCount));
+        OnPropertyChanged(nameof(HasNoMatches));
         UpdateSelectedCommand.NotifyCanExecuteChanged();
         ExcludeSelectedCommand.NotifyCanExecuteChanged();
     }
@@ -178,13 +193,23 @@ public sealed partial class SoftwareUpdaterViewModel : ObservableObject, IActiva
         foreach (var item in previous) item.PropertyChanged -= ItemChanged;
         Items.Clear();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var installed = _programs?.Items.ToLookup(p => p.Name.Trim(), StringComparer.OrdinalIgnoreCase);
         foreach (var package in SoftwareUpdateExclusion.Visible(_lastPackages, Exclusions))
         {
             var old = previous.FirstOrDefault(i => i.Id == package.Id && i.Source == (package.Source ?? ""));
             // WinGet may also list apps installed through another manager. Do not preselect
             // duplicate names and installed versions for simultaneous upgrades.
             var first = seen.Add(package.Name.Trim() + "|" + package.InstalledVersion);
-            var item = new UpgradeItemViewModel(package) { IsSelected = old?.IsSelected ?? first };
+            var matches = installed?[package.Name.Trim()];
+            var program = matches?.FirstOrDefault(p => p.Version == package.InstalledVersion)
+                ?? matches?.FirstOrDefault();
+            var item = new UpgradeItemViewModel(package)
+            {
+                IsSelected = old?.IsSelected ?? first,
+                IsDuplicate = !first,
+                Program = program,
+            };
+            program?.EnsureIcon();
             if (!first) item.Status = "Also listed by another source; review before selecting.";
             item.PropertyChanged += ItemChanged;
             Items.Add(item);
@@ -214,7 +239,7 @@ public sealed partial class SoftwareUpdaterViewModel : ObservableObject, IActiva
     private void ExcludeSelected()
     {
         if (!CanUpdate()) return;
-        SaveExclusions(SoftwareUpdateExclusion.Add(Exclusions, Items.Where(i => i.IsSelected).Select(i => i.Package)));
+        SaveExclusions(SoftwareUpdateExclusion.Add(Exclusions, SelectedVisible.Select(i => i.Package)));
     }
 
     public bool RestoreExclusions(IEnumerable<SoftwareUpdateExclusion> selected)
@@ -239,7 +264,7 @@ public sealed partial class SoftwareUpdaterViewModel : ObservableObject, IActiva
     [RelayCommand(CanExecute = nameof(CanUpdate))]
     private async Task UpdateSelectedAsync()
     {
-        var targets = Items.Where(i => i.IsSelected).ToList();
+        var targets = SelectedVisible.ToList();
         if (targets.Count == 0) return;
         await RunUpdatesAsync(targets, targets.Count == 1 ? "You · Update 1 program" : $"You · Update {targets.Count} programs");
     }
@@ -252,6 +277,7 @@ public sealed partial class SoftwareUpdaterViewModel : ObservableObject, IActiva
         _cts = new CancellationTokenSource();
         var ct = _cts.Token;
         IsUpdating = true;
+        ActivityMessage = null;
         LogLines.Clear();
         int ok = 0;
         TotalCount = targets.Count; DoneCount = 0; OverallProgress = 0;
@@ -260,6 +286,8 @@ public sealed partial class SoftwareUpdaterViewModel : ObservableObject, IActiva
         var output = new Dictionary<UpgradeItemViewModel, List<string>>();
         foreach (var t in targets)
         {
+            t.AttemptDate = null;
+            t.Outcome = SoftwareUpdateOutcome.Waiting;
             t.Status = "Waiting…"; t.IsUpdating = false; t.LastResultNote = "";
             var entry = new SoftwareUpdateHistoryEntry
             {
@@ -292,6 +320,7 @@ public sealed partial class SoftwareUpdaterViewModel : ObservableObject, IActiva
                 }
                 else if (neverStarted && cancelled) message = "Cancelled before this queued update started.";
                 entry.Outcome = outcome;
+                t.Outcome = outcome;
                 entry.Message = message;
                 entry.FinishedUtc = DateTime.UtcNow;
                 lock (output[t]) entry.Output = SoftwareUpdateHistory.TrimOutput(output[t]);
@@ -314,6 +343,7 @@ public sealed partial class SoftwareUpdaterViewModel : ObservableObject, IActiva
                     await ui.InvokeAsync(() =>
                     {
                         t.IsUpdating = true;
+                        t.Outcome = SoftwareUpdateOutcome.Running;
                         t.Status = "Updating…";
                         var entry = live[t];
                         entry.StartedUtc = DateTime.UtcNow;
@@ -380,7 +410,9 @@ public sealed partial class SoftwareUpdaterViewModel : ObservableObject, IActiva
             App.Background?.SuspendDetection(false);
             RebuildHistory();
         }
+        var resultSummary = StatusText;
         if (ok > 0) await CheckAsync();
+        ActivityMessage = resultSummary;
     }
 
     [RelayCommand]
@@ -392,18 +424,10 @@ public sealed partial class SoftwareUpdaterViewModel : ObservableObject, IActiva
     }
 
     [RelayCommand(CanExecute = nameof(CanEditSelection))]
-    private void SelectAll()
-    {
-        if (!CanEditSelection) return;
-        foreach (var i in Items) i.IsSelected = true;
-    }
+    private void SelectAll() => SetSelection(AvailableView.Cast<UpgradeItemViewModel>(), true);
 
     [RelayCommand(CanExecute = nameof(CanEditSelection))]
-    private void SelectNone()
-    {
-        if (!CanEditSelection) return;
-        foreach (var i in Items) i.IsSelected = false;
-    }
+    private void SelectNone() => SetSelection(Items, false);
 
     [RelayCommand]
     private void InstallWinget() => Dialogs.OpenUrl("ms-windows-store://pdp/?ProductId=9NBLGGH4NNS1");

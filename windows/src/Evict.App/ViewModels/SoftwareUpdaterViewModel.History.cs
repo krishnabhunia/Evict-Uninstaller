@@ -65,7 +65,7 @@ public sealed class UpdateHistoryItemViewModel
 
 public sealed partial class SoftwareUpdaterViewModel
 {
-    /// <summary>"Updates" or "History" (design SH1 choice H1: the history is a tab of this page).</summary>
+    /// <summary>The Available ("Updates"), "History" and "Excluded" tabs share the same updater.</summary>
     [ObservableProperty] private string _selectedTab = "Updates";
     /// <summary>All · Updated · Failed · Cancelled.</summary>
     [ObservableProperty] private string _historyFilter = "All";
@@ -123,6 +123,7 @@ public sealed partial class SoftwareUpdaterViewModel
     partial void OnHistorySearchChanged(string value) => RebuildHistory();
     partial void OnSelectedTabChanged(string value)
     {
+        IsOutputOpen = false;
         if (value == "History")
         {
             _ = RefreshHistoryAsync();
@@ -169,14 +170,14 @@ public sealed partial class SoftwareUpdaterViewModel
         OnPropertyChanged(nameof(HasHistoryPersistenceError));
         OnPropertyChanged(nameof(CanClearHistory));
 
-        var running = _liveEntries.Values.Select(e => e.PackageId).ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (var item in Items)
         {
-            if (item.IsUpdating || running.Contains(item.Id)) continue;
+            if (item.IsUpdating || _liveEntries.Values.Any(e =>
+                string.Equals(e.PackageId, item.Id, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(e.Source, item.Source, StringComparison.OrdinalIgnoreCase))) continue;
             var last = SoftwareUpdateHistory.LatestFor(saved.Where(e =>
                 string.Equals(e.Source ?? "winget", item.Source, StringComparison.OrdinalIgnoreCase)), item.Id);
-            item.LastResultNote = SoftwareUpdateHistory.LastResultNote(last, now);
-            item.LastHistoryId = last?.Id;
+            item.ApplyHistory(last, now);
         }
     }
 
@@ -221,16 +222,18 @@ public sealed partial class SoftwareUpdaterViewModel
         var target = Items.FirstOrDefault(i => string.Equals(i.Id, entry.PackageId, StringComparison.OrdinalIgnoreCase)
             && string.Equals(i.Source, source, StringComparison.OrdinalIgnoreCase));
         SelectedHistoryItem = null;
+        ClearFilters();
         SelectedTab = "Updates";
         if (target is null)
         {
             StatusText = Exclusions.Any(e => e.Matches(entry.PackageId, source))
-                ? "To retry, open Excluded software and choose Restore selected."
+                ? "To retry, open Excluded and choose Restore selected."
                 : "No eligible update was found for this package and source. It may already be current, unavailable or excluded.";
             return;
         }
-        foreach (var item in Items) item.IsSelected = ReferenceEquals(item, target);
-        StatusText = $"Latest update found for {target.Name}. Review it and choose Update selected.";
+        SelectNone();
+        target.IsSelected = true;
+        StatusText = $"Latest update found for {target.Name}. Review it and choose Update 1 program.";
     }
 
     [RelayCommand]
