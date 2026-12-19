@@ -78,7 +78,7 @@
             <Border Style="{StaticResource Card}" Padding="0">
                 <Grid>
                     <DataGrid x:Name="Grid" Style="{StaticResource DataGrid.Compact}" ItemsSource="{Binding ProgramsView}" SelectedItem="{Binding SelectedItem, Mode=TwoWay}"
-                              SelectionChanged="OnSelectionChanged"
+                              SelectionChanged="OnSelectionChanged" MouseLeftButtonUp="OnRowMouseUp"
                               ContextMenu="{StaticResource RowMenu}" MouseDoubleClick="OnRowDoubleClick" LoadingRow="OnLoadingRow">
                         <DataGrid.Columns>
                             <DataGridTemplateColumn Width="44" CanUserResize="False" CanUserSort="False">

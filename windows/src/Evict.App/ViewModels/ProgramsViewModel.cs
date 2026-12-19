@@ -138,7 +138,13 @@ public sealed partial class ProgramsViewModel : ObservableObject, IActivatable
 
     partial void OnSearchTextChanged(string value) => ApplyFilter();
     partial void OnIsBusyChanged(bool value) => UninstallSelectedCommand.NotifyCanExecuteChanged();
-    partial void OnSelectedItemChanged(ProgramItemViewModel? value) => value?.EnsureIcon();
+    partial void OnSelectedItemChanged(ProgramItemViewModel? value)
+    {
+        value?.EnsureIcon();
+        // The program left the list (filter, search, refresh): the panel is closed, and stays closed until a
+        // program is clicked again. Without this a later right-click would show the panel.
+        if (value == null) IsDetailsOpen = false;
+    }
     partial void OnSelectedTabChanged(ProgramTab value)
     {
         ApplyFilter();
