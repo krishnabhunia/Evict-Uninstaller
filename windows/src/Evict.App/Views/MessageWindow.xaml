@@ -1,0 +1,40 @@
+<Window x:Class="Evict.App.Views.MessageWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:Evict.App.Controls"
+        Style="{StaticResource Window.Dialog}" Icon="pack://application:,,,/Assets/app.ico"
+        Width="500" SizeToContent="Height" ResizeMode="NoResize"
+        Background="{DynamicResource Brush.Card.Background}"
+        KeyboardNavigation.TabNavigation="Cycle">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Margin="22,18,22,20">
+                <DockPanel>
+                    <controls:ThemePicker Compact="True" DockPanel.Dock="Right" VerticalAlignment="Top" Margin="12,0,0,0" />
+                    <Border x:Name="SymbolBox" Background="{DynamicResource Brush.Info.Subtle}"
+                            CornerRadius="8" Width="34" Height="34" Margin="0,0,12,0" VerticalAlignment="Top">
+                        <TextBlock x:Name="Symbol" Style="{StaticResource Icon}" FontSize="18"
+                                   Foreground="{DynamicResource Brush.Info}" />
+                    </Border>
+                    <TextBlock x:Name="Heading" Style="{StaticResource Text.Section}" FontSize="17"
+                               TextWrapping="Wrap" VerticalAlignment="Center" />
+                </DockPanel>
+                <TextBlock x:Name="Message" Style="{StaticResource Text.Body}" Margin="0,14,0,0" />
+                <StackPanel x:Name="Options" />
+            </StackPanel>
+        </ScrollViewer>
+        <Border Grid.Row="1" x:Name="Footer" Padding="20,14" BorderThickness="0,1,0,0"
+                BorderBrush="{DynamicResource Brush.Divider}" Background="{DynamicResource Brush.Window.Background}">
+            <WrapPanel HorizontalAlignment="Right">
+                <Button x:Name="Dismiss" Content="_OK" IsDefault="True" IsCancel="True" MinWidth="88"
+                        Style="{StaticResource Button.Primary}" />
+                <Button x:Name="Accept" Content="_Yes" Margin="10,0,0,0" MinWidth="88"
+                        Style="{StaticResource Button.Primary}" Visibility="Collapsed" Click="OnAccept" />
+            </WrapPanel>
+        </Border>
+    </Grid>
+</Window>

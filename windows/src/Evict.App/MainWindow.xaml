@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:controls="clr-namespace:Evict.App.Controls"
         xmlns:vm="clr-namespace:Evict.App.ViewModels"
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance Type=vm:MainViewModel}"
@@ -107,22 +108,14 @@
                 <!-- Bottom: Settings, then who Evict runs as. -->
                 <StackPanel DockPanel.Dock="Bottom" Margin="0,6,0,14">
                     <TextBlock Text="PREFERENCES" Foreground="{DynamicResource Brush.Nav.GroupHeading}" FontSize="10" FontWeight="Bold" Margin="24,9,12,7" />
-                    <Button x:Name="ThemeButton" Click="ToggleTheme" Style="{StaticResource RailIcon}" Width="Auto" Height="38"
-                            HorizontalContentAlignment="Left" Margin="12,1" Padding="10,0"
-                            Visibility="{Binding CurrentKey, Converter={StaticResource EqualsToVis}, ConverterParameter=SoftwareUpdater}">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="&#xE708;" VerticalAlignment="Center" />
-                            <TextBlock x:Name="ThemeLabel" FontFamily="{StaticResource Font.Body}" FontSize="13.5"
-                                       Margin="12,0,0,0" VerticalAlignment="Center" />
-                        </StackPanel>
-                    </Button>
                     <RadioButton DataContext="{Binding SettingsNav}" Style="{StaticResource Button.Nav}" GroupName="MainNav" Content="{Binding Title}"
                                  IsChecked="{Binding IsSelected, Mode=TwoWay}" />
+                    <controls:ThemePicker x:Name="ThemePicker" Margin="13,7,13,1" />
                     <Border Style="{StaticResource Divider}" Margin="22,10,22,10" />
                     <StackPanel Orientation="Horizontal" Margin="24,2,12,0" Visibility="{Binding IsElevated, Converter={StaticResource BoolToVis}}"
                                 ToolTip="Evict can remove machine-wide programs, Program Files leftovers and services, and make restore points">
-                        <Ellipse Width="8" Height="8" Fill="{DynamicResource Brush.Success}" VerticalAlignment="Center" />
-                        <TextBlock Text="Running as administrator" FontSize="12" Margin="8,0,0,0" Foreground="{DynamicResource Brush.Text.Secondary}" />
+                        <Ellipse Width="8" Height="8" Fill="{DynamicResource Brush.Sidebar.Status}" VerticalAlignment="Center" />
+                        <TextBlock Text="Running as administrator" FontSize="12" Margin="8,0,0,0" Foreground="{DynamicResource Brush.Nav.Text}" />
                     </StackPanel>
                     <Button Command="{Binding RestartAsAdministratorCommand}" HorizontalAlignment="Stretch"
                             Visibility="{Binding IsElevated, Converter={StaticResource InvBoolToVis}}">
@@ -172,8 +165,7 @@
                         ToolTip="Search (Ctrl+K)" AutomationProperties.Name="Search (Ctrl+K)" />
                 <Button DockPanel.Dock="Bottom" Style="{StaticResource RailIcon}" Content="&#xE713;" Command="{Binding NavigateToCommand}"
                         CommandParameter="{x:Static vm:PageKey.Settings}" ToolTip="Settings" AutomationProperties.Name="Settings" Margin="0,10" />
-                <Button DockPanel.Dock="Bottom" Style="{StaticResource RailIcon}" Content="&#xE708;" Click="ToggleTheme"
-                        ToolTip="{Binding Text, ElementName=ThemeLabel}" AutomationProperties.Name="{Binding Text, ElementName=ThemeLabel}" />
+                <controls:ThemePicker x:Name="CompactThemePicker" Compact="True" DockPanel.Dock="Bottom" Margin="0,4"/>
                 <ItemsControl ItemsSource="{Binding Mode=OneWay, Source={StaticResource IconNavItems}}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate DataType="{x:Type vm:NavItemViewModel}">
@@ -184,7 +176,7 @@
                                         <Style.Triggers>
                                             <Trigger Property="IsChecked" Value="True">
                                                 <Setter Property="Background" Value="{DynamicResource Brush.Nav.Selected}" />
-                                                <Setter Property="Foreground" Value="{DynamicResource Brush.Accent}" />
+                                                <Setter Property="Foreground" Value="{DynamicResource Brush.Nav.SelectedText}" />
                                             </Trigger>
                                         </Style.Triggers>
                                     </Style>

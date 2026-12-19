@@ -1,6 +1,7 @@
 <Window x:Class="Evict.App.Views.ResidualWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:Evict.App.Controls"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:vm="clr-namespace:Evict.App.ViewModels"
@@ -19,7 +20,10 @@
         </Grid.RowDefinitions>
 
         <StackPanel Grid.Row="0" Margin="0,0,0,16">
-            <TextBlock Text="Residual Cleaner" Style="{StaticResource Text.Title}" />
+            <DockPanel>
+                <controls:ThemePicker Compact="True" DockPanel.Dock="Right" Margin="10,0,0,0" />
+                <TextBlock Text="Residual Cleaner" Style="{StaticResource Text.Title}" VerticalAlignment="Center" />
+            </DockPanel>
             <TextBlock Style="{StaticResource Text.Subtitle}" Margin="0,4,0,0" Text="Finds what earlier uninstalls left behind – whether they were done with Evict, Windows Settings or the program's own uninstaller." />
         </StackPanel>
 
@@ -94,7 +98,7 @@
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <ItemsControl ItemsSource="{Binding Errors}">
                         <ItemsControl.ItemTemplate>
-                            <DataTemplate><TextBlock Text="{Binding}" Style="{StaticResource Text.Caption}" Foreground="{DynamicResource Brush.Danger}" Margin="0,2" /></DataTemplate>
+                            <DataTemplate><TextBlock Text="{Binding}" Style="{StaticResource Text.Caption}" Foreground="{DynamicResource Brush.Danger.Text}" Margin="0,2" /></DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
                 </ScrollViewer>
@@ -113,7 +117,7 @@
                     <Button Style="{StaticResource Button.Secondary}" Content="Cancel" Command="{Binding CancelCommand}" MinWidth="100" Margin="0,0,10,0" IsCancel="True" />
                     <Button Style="{StaticResource Button.Primary}" Command="{Binding ScanCommand}" MinWidth="140">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="&#xE721;" Style="{StaticResource Icon}" FontSize="14" Foreground="{DynamicResource Brush.Text.OnAccent}" />
+                            <TextBlock Text="&#xE721;" Style="{StaticResource Icon}" FontSize="14" />
                             <TextBlock Text="Scan" Margin="8,0,0,0" />
                         </StackPanel>
                     </Button>
@@ -123,7 +127,7 @@
                     <Button Style="{StaticResource Button.Secondary}" Content="Back" Command="{Binding BackCommand}" MinWidth="100" Margin="0,0,10,0" />
                     <Button Style="{StaticResource Button.Danger}" Command="{Binding RemoveCommand}" MinWidth="180" IsEnabled="{Binding Review.SelectedCount, Converter={StaticResource ToBool}}">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="&#xE74D;" Style="{StaticResource Icon}" FontSize="14" Foreground="{DynamicResource Brush.Text.OnAccent}" />
+                            <TextBlock Text="&#xE74D;" Style="{StaticResource Icon}" FontSize="14" />
                             <TextBlock Text="Remove selected" Margin="8,0,0,0" />
                         </StackPanel>
                     </Button>

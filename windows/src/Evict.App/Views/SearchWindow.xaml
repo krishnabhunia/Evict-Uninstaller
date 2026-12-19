@@ -27,7 +27,7 @@
                     <TextBlock Text="Search programs, tools and settings" FontSize="16" Foreground="{DynamicResource Brush.Text.Tertiary}" IsHitTestVisible="False"
                                Visibility="{Binding Query, Converter={StaticResource InvBoolToVis}}" VerticalAlignment="Center" />
                     <TextBox x:Name="QueryBox" Text="{Binding Query, UpdateSourceTrigger=PropertyChanged}" FontSize="16" BorderThickness="0" Background="Transparent"
-                             Foreground="{DynamicResource Brush.Text.Primary}" CaretBrush="{DynamicResource Brush.Text.Primary}" VerticalContentAlignment="Center"
+                             SelectionBrush="{DynamicResource Brush.Accent}" Foreground="{DynamicResource Brush.Text.Primary}" CaretBrush="{DynamicResource Brush.Text.Primary}" VerticalContentAlignment="Center"
                              AutomationProperties.Name="Search" PreviewKeyDown="OnQueryKeyDown" />
                 </Grid>
             </DockPanel>
@@ -56,7 +56,7 @@
                                     <TextBlock Text="{Binding Glyph}" Style="{StaticResource Icon}" FontSize="14" Foreground="{DynamicResource Brush.Text.Secondary}" />
                                 </Border>
                                 <StackPanel VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Foreground="{DynamicResource Brush.Text.Primary}" TextTrimming="CharacterEllipsis" />
                                     <TextBlock Text="{Binding Detail}" FontSize="12" Foreground="{DynamicResource Brush.Text.Tertiary}" TextTrimming="CharacterEllipsis"
                                                Visibility="{Binding Detail, Converter={StaticResource BoolToVis}}" />
                                 </StackPanel>

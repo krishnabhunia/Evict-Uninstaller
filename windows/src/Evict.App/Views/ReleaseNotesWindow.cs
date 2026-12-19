@@ -1,6 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Media;
+using Evict.App.Controls;
 using Evict.Core.Services;
 
 namespace Evict.App.Views;
@@ -15,19 +15,34 @@ public sealed class ReleaseNotesWindow : Window
         Height = 620;
         MinWidth = 540;
         MinHeight = 380;
-        WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        SetResourceReference(StyleProperty, "Window.Dialog");
         var root = new DockPanel { Margin = new Thickness(24) };
         Content = root;
+        App.UiState.ApplyToDialog(this);
         var close = new Button { Content = "Close", MinWidth = 95, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 14, 0, 0), IsCancel = true };
+        close.SetResourceReference(StyleProperty, "Button.Secondary");
         close.Click += (_, _) => Close();
         DockPanel.SetDock(close, Dock.Bottom);
         root.Children.Add(close);
         var heading = new StackPanel();
         DockPanel.SetDock(heading, Dock.Top);
         root.Children.Add(heading);
-        heading.Children.Add(new TextBlock { Text = $"What's New in Evict v{release.DisplayVersion}", FontSize = 23, FontWeight = FontWeights.Bold });
-        heading.Children.Add(new TextBlock { Text = $"Windows · {(release.IsPreview ? "Beta" : "Stable")} · {(release.PublishedAt is { } date ? date.LocalDateTime.ToString("dd MMM yyyy") : "Publication date unavailable")}", Margin = new Thickness(0, 5, 0, 0) });
-        heading.Children.Add(new TextBlock { Text = $"Installed: v{installed}   |   Selected: v{release.DisplayVersion}", Margin = new Thickness(0, 5, 0, 14) });
+        var title = new DockPanel();
+        var theme = new ThemePicker { Compact = true, Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Top };
+        DockPanel.SetDock(theme, Dock.Right);
+        title.Children.Add(theme);
+        var titleText = new TextBlock { Text = $"What's New in Evict v{release.DisplayVersion}", TextWrapping = TextWrapping.Wrap };
+        titleText.SetResourceReference(StyleProperty, "Text.Title");
+        title.Children.Add(titleText);
+        heading.Children.Add(title);
+        var metadata = new TextBlock
+        {
+            Text = $"Windows · {(release.IsPreview ? "Beta" : "Stable")} · {(release.PublishedAt is { } date ? date.LocalDateTime.ToString("dd MMM yyyy") : "Publication date unavailable")}",
+            Margin = new Thickness(0, 5, 0, 0)
+        };
+        metadata.SetResourceReference(StyleProperty, "Text.Subtitle");
+        heading.Children.Add(metadata);
+        heading.Children.Add(new TextBlock { Text = $"Installed: v{installed}   |   Selected: v{release.DisplayVersion}", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 5, 0, 14) });
         var stack = new StackPanel();
         if (string.IsNullOrWhiteSpace(release.Body))
         {
@@ -47,6 +62,11 @@ public sealed class ReleaseNotesWindow : Window
                 stack.Children.Add(block);
             }
         }
-        root.Children.Add(new ScrollViewer { Content = stack, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+        var notes = new Border
+        {
+            Child = new ScrollViewer { Content = stack, VerticalScrollBarVisibility = ScrollBarVisibility.Auto }
+        };
+        notes.SetResourceReference(StyleProperty, "Card");
+        root.Children.Add(notes);
     }
 }

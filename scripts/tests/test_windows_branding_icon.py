@@ -37,7 +37,7 @@ class WindowsBrandingIconTests(unittest.TestCase):
         self.assertEqual(len(brands), 1)
         self.assertEqual(brands[0].get("Foreground"), "{DynamicResource Brush.Sidebar.BrandText}")
 
-    def test_wordmark_contrast_in_light_and_dark(self):
+    def test_wordmark_and_control_contrast_in_light_and_dark(self):
         def luminance(color):
             self.assertRegex(color, r"^#[0-9A-Fa-f]{6}$")
             rgb = [int(color[i:i + 2], 16) / 255 for i in (1, 3, 5)]
@@ -50,10 +50,23 @@ class WindowsBrandingIconTests(unittest.TestCase):
                 root = ET.fromstring((APP / "Themes" / f"{theme}.xaml").read_text(encoding="utf-8"))
                 brushes = {n.get(KEY): n.get("Color") for n in root if n.tag.endswith("SolidColorBrush")}
                 keys.append(set(brushes))
-                foreground = luminance(brushes["Brush.Sidebar.BrandText"])
-                background = luminance(brushes["Brush.Sidebar.Background"])
-                ratio = (max(foreground, background) + 0.05) / (min(foreground, background) + 0.05)
-                self.assertGreaterEqual(ratio, 4.5)
+                pairs = [
+                    ("Sidebar.BrandText", "Sidebar.Background"),
+                    ("Nav.SelectedText", "Nav.Selected"),
+                    ("Text.Secondary", "Header.Background"),
+                    ("Text.OnAccent", "Accent"),
+                    ("Text.OnAccent", "Accent.Hover"),
+                    ("Text.OnAccent", "Accent.Pressed"),
+                    ("Control.Edge", "Control.Background"),
+                    *((key, "Card.Background") for key in (
+                        "Text.Primary", "Text.Secondary", "Text.Tertiary", "Accent.Text",
+                        "Danger.Text", "Warning", "Success")),
+                ]
+                for fg, bg in pairs:
+                    with self.subTest(foreground=fg, background=bg):
+                        dark, light = sorted(luminance(brushes["Brush." + name]) for name in (fg, bg))
+                        ratio = (light + 0.05) / (dark + 0.05)
+                        self.assertGreaterEqual(ratio, 3.0 if fg == "Control.Edge" else 4.5)
         self.assertEqual(*keys)
 
     def test_icon_frames_have_valid_sizes_and_metadata(self):

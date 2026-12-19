@@ -4,13 +4,16 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace Evict.App.Services;
 
-/// <summary>Application-wide UI state that is not a user setting per se: current zoom (text size) factor.</summary>
+/// <summary>Active appearance and text scale shared by the shell and all open dialogs.</summary>
 public sealed partial class UiState : ObservableObject
 {
     public const double MinScale = 0.8;
     public const double MaxScale = 3.0;
     /// <summary>Default text size for new installations (and for settings files written before this default existed).</summary>
     public const double DefaultScale = 1.2;
+
+    private bool _isDark;
+    public bool IsDark { get => _isDark; internal set => SetProperty(ref _isDark, value); }
 
     [ObservableProperty] private double _scale = DefaultScale;
 

@@ -37,7 +37,7 @@
                 <TextBox Style="{StaticResource TextBox.Search}" Width="240" Tag="Search apps…" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=150}" />
                 <Button Style="{StaticResource Button.Secondary}" Command="{Binding RefreshCommand}" Margin="8,0,0,0" Padding="10,7">
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="&#xE72C;" Style="{StaticResource Icon}" FontSize="14" Foreground="{DynamicResource Brush.Text.Primary}" />
+                        <TextBlock Text="&#xE72C;" Style="{StaticResource Icon}" FontSize="14" />
                         <TextBlock Text="Refresh" Margin="7,0,0,0" />
                     </StackPanel>
                 </Button>
@@ -147,7 +147,7 @@
             <TextBlock Text="{Binding Summary}" Style="{StaticResource Text.Caption}" VerticalAlignment="Center" />
             <Button Grid.Column="1" Style="{StaticResource Button.Danger}" Command="{Binding RemoveSelectedCommand}" MinWidth="200" Padding="18,9">
                 <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="&#xE74D;" Style="{StaticResource Icon}" FontSize="15" Foreground="{DynamicResource Brush.Text.OnAccent}" />
+                    <TextBlock Text="&#xE74D;" Style="{StaticResource Icon}" FontSize="15" />
                     <TextBlock Margin="9,0,0,0" Text="{Binding SelectedCount, Converter={StaticResource CountLabel}, ConverterParameter='Remove selected|Remove {0} app|Remove {0} apps'}" />
                 </StackPanel>
             </Button>

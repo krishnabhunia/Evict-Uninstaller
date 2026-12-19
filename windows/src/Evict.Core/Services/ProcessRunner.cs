@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Text;
 
@@ -9,7 +10,9 @@ public sealed class ProcessResult
     public string StdOut { get; init; } = "";
     public string StdErr { get; init; } = "";
     public bool TimedOut { get; init; }
-    public bool Success => ExitCode == 0 && !TimedOut;
+    // Only a failure of Process.Start itself can prove no installer has run.
+    internal int? StartErrorCode { get; init; }
+    public bool Success => ExitCode == 0 && !TimedOut && StartErrorCode is null;
 }
 
 /// <summary>Small helper around <see cref="Process"/> for captured, cancellable command execution.</summary>
@@ -19,7 +22,7 @@ public static class ProcessRunner
     public static event Action<int>? ProcessStarted;
     public static void NotifyStarted(int pid) { try { ProcessStarted?.Invoke(pid); } catch { /* observers must not break callers */ } }
 
-    public static async Task<ProcessResult> RunCapturedAsync(
+    public static Task<ProcessResult> RunCapturedAsync(
         string fileName,
         string arguments,
         CancellationToken ct,
@@ -37,7 +40,17 @@ public static class ProcessRunner
             StandardErrorEncoding = encoding ?? Encoding.UTF8,
         };
 
-        using var proc = new Process { StartInfo = psi, EnableRaisingEvents = true };
+        return CaptureAsync(psi, ct, timeout, onOutputLine, reportStartFailure: false);
+    }
+
+    internal static Task<ProcessResult> RunCapturedAsync(ProcessStartInfo psi, CancellationToken ct,
+        TimeSpan timeout, Action<string>? onOutputLine)
+        => CaptureAsync(psi, ct, timeout, onOutputLine, reportStartFailure: true);
+
+    private static async Task<ProcessResult> CaptureAsync(ProcessStartInfo psi, CancellationToken ct,
+        TimeSpan? timeout, Action<string>? onOutputLine, bool reportStartFailure)
+    {
+        using var proc = new Process { StartInfo = psi };
         var stdout = new StringBuilder();
         var stderr = new StringBuilder();
 
@@ -54,7 +67,12 @@ public static class ProcessRunner
             onOutputLine?.Invoke(e.Data);
         };
 
-        proc.Start();
+        ct.ThrowIfCancellationRequested();
+        try { proc.Start(); }
+        catch (Win32Exception ex) when (reportStartFailure)
+        {
+            return new ProcessResult { ExitCode = -1, StartErrorCode = ex.NativeErrorCode, StdErr = ex.Message };
+        }
         NotifyStarted(proc.Id);
         proc.BeginOutputReadLine();
         proc.BeginErrorReadLine();
@@ -74,14 +92,17 @@ public static class ProcessRunner
             if (ct.IsCancellationRequested) throw;
         }
 
-        // Make sure async readers flushed.
-        try { proc.WaitForExit(); } catch { /* ignore */ }
+        // WaitForExitAsync drains both pipes on normal exit. After timeout, a detached
+        // installer may still own a stream, so do not start a second unbounded wait.
+        string output, errors;
+        lock (stdout) output = stdout.ToString();
+        lock (stderr) errors = stderr.ToString();
 
         return new ProcessResult
         {
             ExitCode = timedOut ? -1 : SafeExitCode(proc),
-            StdOut = stdout.ToString(),
-            StdErr = stderr.ToString(),
+            StdOut = output,
+            StdErr = errors,
             TimedOut = timedOut,
         };
     }

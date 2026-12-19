@@ -1,5 +1,7 @@
-using System.Text;
+using System.ComponentModel;
+using System.Diagnostics;
 using System.Globalization;
+using System.Text;
 using System.Text.RegularExpressions;
 using Evict.Core.Models;
 
@@ -16,22 +18,26 @@ public sealed record WingetUpgradeResult(bool Ok, string Message, bool OutcomeKn
         unchecked((uint)exitCode) is 1602 or 1223 or 0x80070642 or 0x800704C7 or 0x8A150005 or 0x8A150077 or 0x8A15010C;
 }
 
-public sealed class WingetService
+public sealed partial class WingetService
 {
     private readonly Func<string?> _findWinget;
     private readonly Func<string, string, CancellationToken, TimeSpan, Action<string>?, Task<ProcessResult>> _runCaptured;
+    private readonly Func<ProcessStartInfo, CancellationToken, TimeSpan, Action<string>?, Task<ProcessResult>> _runShell;
 
     public WingetService()
     {
         _findWinget = FindWinget;
         _runCaptured = (exe, args, ct, timeout, onLine) => ProcessRunner.RunCapturedAsync(exe, args, ct, timeout, onLine, Encoding.UTF8);
+        _runShell = ProcessRunner.RunCapturedAsync;
     }
 
     internal WingetService(Func<string?> findWinget,
-        Func<string, string, CancellationToken, TimeSpan, Action<string>?, Task<ProcessResult>> runCaptured)
+        Func<string, string, CancellationToken, TimeSpan, Action<string>?, Task<ProcessResult>> runCaptured,
+        Func<ProcessStartInfo, CancellationToken, TimeSpan, Action<string>?, Task<ProcessResult>>? runShell = null)
     {
         _findWinget = findWinget;
         _runCaptured = runCaptured;
+        _runShell = runShell ?? ((psi, ct, timeout, line) => runCaptured(psi.FileName, psi.Arguments, ct, timeout, line));
     }
 
     public static string? FindWinget()
@@ -130,7 +136,7 @@ public sealed class WingetService
             if (name.Length == 0 || id.Length == 0 || version.Length == 0 || available.Length == 0)
                 return new(new(), true, "winget returned an incomplete package row. Updates could not be checked safely.");
             if (id.Contains('\u2026')) return new(new(), true, "winget truncated a package identifier. Updates could not be checked safely; use Windows Package Manager directly.");
-            if (!Regex.IsMatch(id, @"^[A-Za-z0-9][A-Za-z0-9._+-]*$"))
+            if (!ValidId(id))
                 return new(new(), true, "winget returned a misaligned package table. Updates could not be checked safely.");
             result.Add(new UpgradablePackage { Name = name, Id = id, InstalledVersion = version, AvailableVersion = available, Source = source });
         }
@@ -164,45 +170,70 @@ public sealed class WingetService
         return value.ToString().Trim();
     }
 
-    internal static string BuildUpgradeArguments(UpgradablePackage pkg, bool includeUnknown)
-    {
-        var args = $"upgrade --id \"{pkg.Id}\" --exact --silent --accept-package-agreements --accept-source-agreements --disable-interactivity";
-        if (includeUnknown) args += " --include-unknown";
-        if (!string.IsNullOrEmpty(pkg.Source)) args += $" --source \"{pkg.Source.Replace("\"", "\\\"")}\"";
-        return args;
-    }
-
     public async Task<(bool Ok, string Message)> UpgradeAsync(UpgradablePackage pkg, CancellationToken ct, Action<string>? onLine = null, bool includeUnknown = false)
     {
         var result = await UpgradeWithResultAsync(pkg, ct, onLine, includeUnknown).ConfigureAwait(false);
         return (result.Ok, result.Message);
     }
 
-    public async Task<WingetUpgradeResult> UpgradeWithResultAsync(UpgradablePackage pkg, CancellationToken ct, Action<string>? onLine = null, bool includeUnknown = false)
+    public async Task<WingetUpgradeResult> UpgradeWithResultAsync(UpgradablePackage pkg, CancellationToken ct, Action<string>? onLine = null, bool includeUnknown = false, Action<string>? onTerminal = null)
     {
+        ct.ThrowIfCancellationRequested();
         var winget = _findWinget();
-        if (winget is null) return new(false, "winget not found.");
+        if (winget is null) return new(false, "WinGet is unavailable. Check Windows App Installer.", false);
+        if (!Path.IsPathFullyQualified(winget) || !winget.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
+            || winget.IndexOfAny(['"', '\r', '\n', '\0']) >= 0 || !ValidTarget(pkg))
+            return new(false, "The WinGet executable, package ID or source is invalid. No update was started.", false);
         var args = BuildUpgradeArguments(pkg, includeUnknown);
 
         // Several upgrades run at the same time; Windows Installer allows only one MSI at once (error 1618 /
         // 0x80070652 "another installation is already in progress"), so such failures are retried with a pause.
         for (int attempt = 1; ; attempt++)
         {
-            var res = await _runCaptured(winget, args, ct, TimeSpan.FromMinutes(30), onLine).ConfigureAwait(false);
+            ProcessResult res;
+            bool useCmd = false;
+            try
+            {
+                if (attempt == 1) onTerminal?.Invoke("PowerShell");
+                res = await RunUpgradeAsync(winget, args, false, ct, onLine).ConfigureAwait(false);
+                if (CanUseBackup(res))
+                {
+                    ct.ThrowIfCancellationRequested();
+                    onLine?.Invoke("PowerShell could not start WinGet. Trying Command Prompt once.");
+                    useCmd = true;
+                    onTerminal?.Invoke("Command Prompt");
+                    res = await RunUpgradeAsync(winget, args, true, ct, onLine).ConfigureAwait(false);
+                }
+            }
+            catch (Exception ex) when (ex is Win32Exception or IOException or UnauthorizedAccessException)
+            {
+                return Interrupted($"Could not confirm the WinGet process result. {ex.Message}");
+            }
+            ct.ThrowIfCancellationRequested();
+            if (res.TimedOut) return Interrupted("The update timed out. The installer result is unknown. Check for updates again.");
+            if (res.StartErrorCode is int code)
+                return Interrupted($"Could not start {(useCmd ? "Command Prompt" : "PowerShell")} (Windows error {code}). {res.StdErr}");
+            if (res.ExitCode is 9009 or 9010)
+                return Interrupted("WinGet could not be started. Check Windows App Installer and your system policy.");
             var text = (res.StdOut + "\n" + res.StdErr);
-            if (res.TimedOut) return new(false, "The update timed out. The installer result is unknown; check for updates again.", false);
             if (WingetUpgradeResult.IsInstallerCancellation(res.ExitCode)) return new(false, "Cancelled.", Cancelled: true);
             // Installed but Windows must restart to finish: a success, not a failure (design SH1 "restart needed").
             if (IsRestartToFinish(res.ExitCode, text)) return new(true, RestartToFinishMessage);
-            bool ok = res.ExitCode == 0;
-            if (ok) return new(true, "Updated.");
-            if (IsInstallerBusy(res.ExitCode, text) && attempt < 6)
+            if (res.ExitCode == 0)
+                return await VerifyAsync(winget, pkg, ct, onLine).ConfigureAwait(false);
+            if (!useCmd && IsInstallerBusy(res.ExitCode, text) && attempt < 6)
             {
                 onLine?.Invoke($"Another installation is in progress – retrying in 20 s (attempt {attempt}/5)…");
                 await Task.Delay(TimeSpan.FromSeconds(20), ct).ConfigureAwait(false);
                 continue;
             }
             return new(false, DescribeFailure(res.ExitCode, text));
+        }
+
+        WingetUpgradeResult Interrupted(string message)
+        {
+            onLine?.Invoke(message);
+            return new(false, message, OutcomeKnown: false);
         }
     }
 

@@ -11,7 +11,39 @@
 
     <UserControl.Resources>
         <conv:ScoreArcConverter x:Key="ScoreArc" />
-        <conv:ScoreBrushConverter x:Key="ScoreBrush" />
+        <conv:ScoreBandConverter x:Key="ScoreBand" />
+
+        <!-- Keep the same status colors on the summary tiles and in All checks. -->
+        <Style x:Key="Health.Badge" TargetType="Border">
+            <Setter Property="Width" Value="34" />
+            <Setter Property="Height" Value="34" />
+            <Setter Property="CornerRadius" Value="9" />
+            <Setter Property="Background" Value="{DynamicResource Brush.Accent.Subtle}" />
+            <Setter Property="TextElement.Foreground" Value="{DynamicResource Brush.Accent.Text}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsGood}" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource Brush.Success.Subtle}" />
+                    <Setter Property="TextElement.Foreground" Value="{DynamicResource Brush.Success}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsAttention}" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource Brush.Warning.Subtle}" />
+                    <Setter Property="TextElement.Foreground" Value="{DynamicResource Brush.Warning}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="Health.Count" TargetType="TextBlock">
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Tertiary}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsGood}" Value="True">
+                    <Setter Property="Foreground" Value="{DynamicResource Brush.Success}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsAttention}" Value="True">
+                    <Setter Property="Foreground" Value="{DynamicResource Brush.Warning}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
     </UserControl.Resources>
 
     <!-- RD1 Home: score, one safe "Tidy" action, "Worth a look" cards, recent activity and the Install Monitor switch. -->
@@ -29,7 +61,7 @@
 
             <StackPanel Grid.Column="0">
                 <!-- Score -->
-                <Border Style="{StaticResource Card}" Padding="24,22" Background="{DynamicResource Brush.Hero.Background}" BorderBrush="{DynamicResource Brush.Accent.Border}" BorderThickness="1">
+                <Border Style="{StaticResource Card}" Padding="24,22" Background="{DynamicResource Brush.Hero.Background}">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
@@ -37,8 +69,25 @@
                         </Grid.ColumnDefinitions>
                         <Grid Width="124" Height="124">
                             <Ellipse Stroke="{DynamicResource Brush.Progress.Track}" StrokeThickness="10" Margin="6" />
-                            <Path Stroke="{Binding Score, Converter={StaticResource ScoreBrush}}" StrokeThickness="10" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                                  Data="{Binding Score, Converter={StaticResource ScoreArc}}" Margin="6" Visibility="{Binding HasScore, Converter={StaticResource BoolToVis}}" />
+                            <Path StrokeThickness="10" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                  Data="{Binding Score, Converter={StaticResource ScoreArc}}" Margin="6" Visibility="{Binding HasScore, Converter={StaticResource BoolToVis}}">
+                                <Path.Style>
+                                    <Style TargetType="Path">
+                                        <Setter Property="Stroke" Value="{DynamicResource Brush.Text.Tertiary}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Score, Converter={StaticResource ScoreBand}}" Value="Good">
+                                                <Setter Property="Stroke" Value="{DynamicResource Brush.Success}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Score, Converter={StaticResource ScoreBand}}" Value="Warning">
+                                                <Setter Property="Stroke" Value="{DynamicResource Brush.Warning}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Score, Converter={StaticResource ScoreBand}}" Value="Poor">
+                                                <Setter Property="Stroke" Value="{DynamicResource Brush.Danger.Text}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Path.Style>
+                            </Path>
                             <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
                                 <TextBlock FontSize="34" FontWeight="Bold" HorizontalAlignment="Center" Foreground="{DynamicResource Brush.Text.Primary}">
                                     <TextBlock.Style>
@@ -54,20 +103,20 @@
                                 <TextBlock Text="/ 100" Style="{StaticResource Text.Caption}" HorizontalAlignment="Center" Margin="0,-4,0,0" />
                             </StackPanel>
                         </Grid>
-                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="24,0,0,0">
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="24,0,0,0">
                             <TextBlock Text="{Binding ScoreLabel}" FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource Brush.Text.Primary}" TextWrapping="Wrap" />
                             <TextBlock Text="{Binding Summary}" FontSize="13.5" Foreground="{DynamicResource Brush.Text.Secondary}" Margin="0,6,0,0" TextWrapping="Wrap" />
                             <WrapPanel Margin="0,16,0,0">
                                 <Button Style="{StaticResource Button.Primary}" Command="{Binding FixSelectedCommand}" IsEnabled="{Binding CanFix}" Margin="0,0,8,6"
                                         ToolTip="Applies the safe fix of every ticked check under 'All checks' – files go to the Recycle Bin">
                                     <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="&#xE90F;" Style="{StaticResource Icon}" FontSize="13" Foreground="{DynamicResource Brush.Text.OnAccent}" />
+                                        <TextBlock Text="&#xE90F;" Style="{StaticResource Icon}" FontSize="13" />
                                         <TextBlock Text="{Binding TidyText}" Margin="8,0,0,0" />
                                     </StackPanel>
                                 </Button>
                                 <Button Style="{StaticResource Button.Secondary}" Command="{Binding ScanCommand}" IsEnabled="{Binding IsScanning, Converter={StaticResource InvBool}}" Margin="0,0,12,6">
                                     <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="&#xE72C;" Style="{StaticResource Icon}" FontSize="13" Foreground="{DynamicResource Brush.Text.Primary}" />
+                                        <TextBlock Text="&#xE72C;" Style="{StaticResource Icon}" FontSize="13" />
                                         <TextBlock Text="Scan again" Margin="8,0,0,0" />
                                     </StackPanel>
                                 </Button>
@@ -104,40 +153,11 @@
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
-                                            <Border Width="34" Height="34" CornerRadius="9" VerticalAlignment="Top">
-                                                <Border.Style>
-                                                    <Style TargetType="Border">
-                                                        <Setter Property="Background" Value="{DynamicResource Brush.Accent.Subtle}" />
-                                                        <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding IsGood}" Value="True"><Setter Property="Background" Value="{DynamicResource Brush.Success.Subtle}" /></DataTrigger>
-                                                            <DataTrigger Binding="{Binding IsAttention}" Value="True"><Setter Property="Background" Value="{DynamicResource Brush.Warning.Subtle}" /></DataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </Border.Style>
-                                                <TextBlock Text="{Binding Glyph}" FontSize="15">
-                                                    <TextBlock.Style>
-                                                        <Style TargetType="TextBlock" BasedOn="{StaticResource Icon}">
-                                                            <Setter Property="Foreground" Value="{DynamicResource Brush.Accent}" />
-                                                            <Style.Triggers>
-                                                                <DataTrigger Binding="{Binding IsGood}" Value="True"><Setter Property="Foreground" Value="{DynamicResource Brush.Success}" /></DataTrigger>
-                                                                <DataTrigger Binding="{Binding IsAttention}" Value="True"><Setter Property="Foreground" Value="{DynamicResource Brush.Warning}" /></DataTrigger>
-                                                            </Style.Triggers>
-                                                        </Style>
-                                                    </TextBlock.Style>
-                                                </TextBlock>
-                                            </Border>
-                                                    <TextBlock Grid.Column="2" Text="{Binding CountText}" FontSize="24" FontWeight="Bold" VerticalAlignment="Center">
-                                                <TextBlock.Style>
-                                                    <Style TargetType="TextBlock">
-                                                        <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Tertiary}" />
-                                                        <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding IsGood}" Value="True"><Setter Property="Foreground" Value="{DynamicResource Brush.Success}" /></DataTrigger>
-                                                            <DataTrigger Binding="{Binding IsAttention}" Value="True"><Setter Property="Foreground" Value="{DynamicResource Brush.Warning}" /></DataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </TextBlock.Style>
-                                            </TextBlock>
-                                            </Grid>
+                                        <Border Style="{StaticResource Health.Badge}" VerticalAlignment="Top">
+                                            <TextBlock Text="{Binding Glyph}" Style="{StaticResource Icon}" FontSize="15" />
+                                        </Border>
+                                        <TextBlock Grid.Column="2" Text="{Binding CountText}" FontSize="24" Style="{StaticResource Health.Count}" />
+                                    </Grid>
                                     <TextBlock Grid.Row="1" Text="{Binding Title}" FontWeight="SemiBold" FontSize="13.5" Margin="0,12,0,0" TextWrapping="Wrap" />
                                     <TextBlock Grid.Row="2" Text="{Binding Detail}" Style="{StaticResource Text.Caption}" Margin="0,4,0,10" TextWrapping="Wrap" MaxHeight="34" TextTrimming="CharacterEllipsis" />
                                     <TextBlock Grid.Row="3" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource Brush.Accent.Text}">
@@ -167,29 +187,10 @@
                                             <ColumnDefinition Width="Auto" />
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
-                                            <Border Width="34" Height="34" CornerRadius="9" VerticalAlignment="Center" Margin="0,0,12,0">
-                                                <Border.Style>
-                                                    <Style TargetType="Border">
-                                                        <Setter Property="Background" Value="{DynamicResource Brush.Accent.Subtle}" />
-                                                        <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding IsGood}" Value="True"><Setter Property="Background" Value="{DynamicResource Brush.Success.Subtle}" /></DataTrigger>
-                                                            <DataTrigger Binding="{Binding IsAttention}" Value="True"><Setter Property="Background" Value="{DynamicResource Brush.Warning.Subtle}" /></DataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </Border.Style>
-                                                <TextBlock Text="{Binding Glyph}" FontSize="15">
-                                                    <TextBlock.Style>
-                                                        <Style TargetType="TextBlock" BasedOn="{StaticResource Icon}">
-                                                            <Setter Property="Foreground" Value="{DynamicResource Brush.Accent}" />
-                                                            <Style.Triggers>
-                                                                <DataTrigger Binding="{Binding IsGood}" Value="True"><Setter Property="Foreground" Value="{DynamicResource Brush.Success}" /></DataTrigger>
-                                                                <DataTrigger Binding="{Binding IsAttention}" Value="True"><Setter Property="Foreground" Value="{DynamicResource Brush.Warning}" /></DataTrigger>
-                                                            </Style.Triggers>
-                                                        </Style>
-                                                    </TextBlock.Style>
-                                                </TextBlock>
-                                            </Border>
-                                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                        <Border Style="{StaticResource Health.Badge}" VerticalAlignment="Center" Margin="0,0,12,0">
+                                            <TextBlock Text="{Binding Glyph}" Style="{StaticResource Icon}" FontSize="15" />
+                                        </Border>
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                             <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
                                             <TextBlock Text="{Binding Detail}" Style="{StaticResource Text.Caption}" TextWrapping="Wrap" />
                                             <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}" Margin="0,6,0,0" Visibility="{Binding ShowSelection, Converter={StaticResource BoolToVis}}"
@@ -197,18 +198,8 @@
                                                 <TextBlock Text="{Binding SelectionText}" Style="{StaticResource Text.Caption}" />
                                             </CheckBox>
                                         </StackPanel>
-                                            <TextBlock Grid.Column="2" Margin="12,0" Text="{Binding CountText}" FontSize="18" FontWeight="Bold" VerticalAlignment="Center">
-                                                <TextBlock.Style>
-                                                    <Style TargetType="TextBlock">
-                                                        <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Tertiary}" />
-                                                        <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding IsGood}" Value="True"><Setter Property="Foreground" Value="{DynamicResource Brush.Success}" /></DataTrigger>
-                                                            <DataTrigger Binding="{Binding IsAttention}" Value="True"><Setter Property="Foreground" Value="{DynamicResource Brush.Warning}" /></DataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </TextBlock.Style>
-                                            </TextBlock>
-                                                <Grid Grid.Column="3" VerticalAlignment="Center">
+                                        <TextBlock Grid.Column="2" Margin="12,0" Text="{Binding CountText}" FontSize="18" Style="{StaticResource Health.Count}" />
+                                        <Grid Grid.Column="3" VerticalAlignment="Center">
                                             <ProgressBar IsIndeterminate="True" Width="90" VerticalAlignment="Center" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}" />
                                             <Button Style="{StaticResource Button.Secondary}" Content="{Binding ActionText}" MinWidth="90" Padding="12,4" MinHeight="30"
                                                     Command="{Binding DataContext.ActCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}"
@@ -239,10 +230,8 @@
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="{x:Type vm:TimelineItemViewModel}">
                                     <DockPanel Margin="0,6">
-                                        <Border Width="28" Height="28" CornerRadius="8" Margin="0,0,10,0" VerticalAlignment="Top"
-                                                Background="{Binding IsUpdate, Converter={StaticResource BoolToBrush}, ConverterParameter='Brush.Accent.Subtle|Brush.Danger.Subtle'}">
-                                            <TextBlock Text="{Binding Glyph}" Style="{StaticResource Icon}" FontSize="12"
-                                                       Foreground="{Binding IsUpdate, Converter={StaticResource BoolToBrush}, ConverterParameter='Brush.Accent.Text|Brush.Danger.Text'}" />
+                                        <Border Width="28" Height="28" CornerRadius="8" Margin="0,0,10,0" VerticalAlignment="Top" Style="{StaticResource Timeline.Badge}">
+                                            <TextBlock Text="{Binding Glyph}" Style="{StaticResource Icon}" FontSize="12" />
                                         </Border>
                                         <StackPanel>
                                             <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="12.5" TextTrimming="CharacterEllipsis" />

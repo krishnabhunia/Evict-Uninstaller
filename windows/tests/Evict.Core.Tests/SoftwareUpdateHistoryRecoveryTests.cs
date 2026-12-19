@@ -184,7 +184,7 @@ public sealed class SoftwareUpdateHistoryRecoveryTests : IDisposable
     [InlineData(1, "0x8A150109")]
     public async Task AFailedExitCodeCannotBeTurnedIntoSuccessByOutput(int exitCode, string output)
     {
-        var service = new WingetService(() => "fake.exe", (_, _, _, _, _) =>
+        var service = new WingetService(() => Path.GetFullPath("fake.exe"), (_, _, _, _, _) =>
             Task.FromResult(new ProcessResult { ExitCode = exitCode, StdOut = output }));
         var result = await service.UpgradeWithResultAsync(new UpgradablePackage { Id = "Git.Git", Name = "Git" }, CancellationToken.None);
         Assert.False(result.Ok);
@@ -194,7 +194,7 @@ public sealed class SoftwareUpdateHistoryRecoveryTests : IDisposable
     [Fact]
     public async Task TimeoutIsUnconfirmedEvenWithASuccessExitCode()
     {
-        var service = new WingetService(() => "fake.exe", (_, _, _, _, _) =>
+        var service = new WingetService(() => Path.GetFullPath("fake.exe"), (_, _, _, _, _) =>
             Task.FromResult(new ProcessResult { ExitCode = 0, TimedOut = true, StdOut = "Successfully installed" }));
         var result = await service.UpgradeWithResultAsync(new UpgradablePackage { Id = "Git.Git", Name = "Git" }, CancellationToken.None);
         Assert.False(result.Ok);

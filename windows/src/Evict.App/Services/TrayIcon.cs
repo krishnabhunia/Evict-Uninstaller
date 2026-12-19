@@ -33,6 +33,20 @@ public sealed class TrayIcon : IDisposable
     public TrayIcon(bool detectionOn)
     {
         var menu = new WF.ContextMenuStrip();
+        // WinForms menus do not inherit WPF brushes. Resolve them on opening so
+        // an existing tray icon also follows a live switch or a settings import.
+        menu.Opening += (_, _) =>
+        {
+            if (SystemParameters.HighContrast)
+            {
+                menu.RenderMode = WF.ToolStripRenderMode.System;
+                menu.ResetForeColor();
+                return;
+            }
+            var colors = new TrayColors();
+            menu.ForeColor = colors.Text;
+            menu.Renderer = new WF.ToolStripProfessionalRenderer(colors) { RoundedEdges = false };
+        };
         menu.Items.Add(Item("Open Evict", () => OpenRequested?.Invoke(), bold: true));
         menu.Items.Add(new WF.ToolStripSeparator());
         menu.Items.Add(Item("Run Software Health scan", () => ScanRequested?.Invoke()));
@@ -59,6 +73,28 @@ public sealed class TrayIcon : IDisposable
         _icon.MouseClick += (_, e) => { if (e.Button == WF.MouseButtons.Left) OpenRequested?.Invoke(); };
         _icon.BalloonTipClicked += (_, _) => { var a = _balloonClick; _balloonClick = null; a?.Invoke(); };
         _icon.BalloonTipClosed += (_, _) => _balloonClick = null;
+    }
+
+    private sealed class TrayColors : WF.ProfessionalColorTable
+    {
+        private static SD.Color Resolve(string key)
+        {
+            var c = ((System.Windows.Media.SolidColorBrush)Application.Current.FindResource(key)).Color;
+            return SD.Color.FromArgb(c.R, c.G, c.B);
+        }
+
+        public SD.Color Text { get; } = Resolve("Brush.Text.Primary");
+        public override SD.Color ToolStripDropDownBackground { get; } = Resolve("Brush.Card.Background");
+        public override SD.Color MenuItemSelected { get; } = Resolve("Brush.Row.Selected");
+        public override SD.Color MenuBorder { get; } = Resolve("Brush.Card.Border");
+        public override SD.Color MenuItemBorder { get; } = Resolve("Brush.Accent.Border");
+        public override SD.Color ImageMarginGradientBegin => ToolStripDropDownBackground;
+        public override SD.Color ImageMarginGradientMiddle => ToolStripDropDownBackground;
+        public override SD.Color ImageMarginGradientEnd => ToolStripDropDownBackground;
+        public override SD.Color SeparatorDark => MenuBorder;
+        public override SD.Color SeparatorLight => MenuBorder;
+        public override SD.Color CheckBackground => MenuItemSelected;
+        public override SD.Color CheckSelectedBackground => MenuItemSelected;
     }
 
     private static WF.ToolStripMenuItem Item(string text, Action onClick, bool bold = false)
