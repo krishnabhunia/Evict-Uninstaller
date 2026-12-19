@@ -62,7 +62,8 @@ public sealed class SoftwareUpdateSourcesService
         Action<string>? onLine = null, bool includeUnknown = false)
         => (pkg.Source ?? "winget").ToLowerInvariant() switch
         {
-            "winget" or "msstore" => _winget.UpgradeWithResultAsync(pkg, ct, onLine, includeUnknown),
+            // A WinGet table without a Source column yields an empty source.
+            "" or "winget" or "msstore" => _winget.UpgradeWithResultAsync(pkg, ct, onLine, includeUnknown),
             "chocolatey" => _chocolatey.UpgradeWithResultAsync(pkg, ct, onLine),
             "scoop" => _scoop.UpgradeWithResultAsync(pkg, ct, onLine),
             _ => Task.FromResult(new WingetUpgradeResult(false, $"Unsupported update source: {pkg.Source}")),

@@ -263,7 +263,7 @@ public sealed partial class SoftwareUpdaterViewModel : ObservableObject, IActiva
             t.Status = "Waiting…"; t.IsUpdating = false; t.LastResultNote = "";
             var entry = new SoftwareUpdateHistoryEntry
             {
-                Name = t.Name, PackageId = t.Id, Source = string.IsNullOrEmpty(t.Package.Source) ? "winget" : t.Package.Source,
+                Name = t.Name, PackageId = t.Id, Source = t.Source,
                 FromVersion = t.Package.InstalledVersion, ToVersion = t.Package.AvailableVersion,
                 StartedUtc = DateTime.UtcNow, Outcome = SoftwareUpdateOutcome.Waiting, StartedBy = startedBy,
                 Message = "Starts when a slot is free.",
@@ -359,7 +359,7 @@ public sealed partial class SoftwareUpdaterViewModel : ObservableObject, IActiva
             await Task.WhenAll(tasks);
 
             // Apply the final outcomes once on the UI thread, before any post-update scan.
-            // Use the original package source, since history may supply a display fallback.
+            // Exclusions use the original package identity, including a blank source.
             if (AutoExcludeFailedUpdates)
             {
                 var updated = SoftwareUpdateExclusion.AddFailures(Exclusions,

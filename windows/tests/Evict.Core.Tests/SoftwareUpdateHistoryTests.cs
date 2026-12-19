@@ -264,6 +264,8 @@ public sealed class SoftwareUpdateHistoryTests : IDisposable
 
     [Theory]
     [InlineData(unchecked((int)0x8A150109), "")]
+    [InlineData(unchecked((int)0x8A15010B), "")]
+    [InlineData(0, "0x8A15010B")]
     [InlineData(3010, "")]
     [InlineData(0, "Restart your PC to finish installation.")]
     public async Task RestartToFinishIsASuccessThatSaysSo(int exitCode, string output)

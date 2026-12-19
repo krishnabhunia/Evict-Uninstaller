@@ -13,7 +13,7 @@ public sealed record WingetUpgradeResult(bool Ok, string Message, bool OutcomeKn
 {
     // Installer and authentication cancellations from Windows or WinGet.
     internal static bool IsInstallerCancellation(int exitCode) =>
-        unchecked((uint)exitCode) is 1602 or 1223 or 0x80070642 or 0x800704C7 or 0x8A150077 or 0x8A15010C;
+        unchecked((uint)exitCode) is 1602 or 1223 or 0x80070642 or 0x800704C7 or 0x8A150005 or 0x8A150077 or 0x8A15010C;
 }
 
 public sealed class WingetService
@@ -291,12 +291,13 @@ public sealed class WingetService
     public const string RestartToFinishMessage = "Updated – restart Windows to finish.";
 
     /// <summary>
-    /// The package was installed but needs a restart: winget's 0x8A150109, an installer's 3010 / 1641 (Windows
+    /// The package was installed but needs a restart: winget 0x8A150109 / 0x8A15010B, installer 3010 / 1641 (Windows
     /// Installer "reboot required" / "reboot started"), or winget's "Restart your PC to finish installation".
     /// </summary>
     public static bool IsRestartToFinish(int exitCode, string output)
-        => unchecked((uint)exitCode) == 0x8A150109 || exitCode is 3010 or 1641
+        => unchecked((uint)exitCode) is 0x8A150109 or 0x8A15010B or 3010 or 1641
            || (exitCode == 0 && (output.Contains("0x8A150109", StringComparison.OrdinalIgnoreCase)
+               || output.Contains("0x8A15010B", StringComparison.OrdinalIgnoreCase)
                || output.Contains("restart your pc to finish", StringComparison.OrdinalIgnoreCase)));
 
     /// <summary>True for the message <see cref="UpgradeAsync"/> returns when a restart is needed to finish.</summary>

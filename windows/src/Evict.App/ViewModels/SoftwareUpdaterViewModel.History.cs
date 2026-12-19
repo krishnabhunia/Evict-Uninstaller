@@ -173,7 +173,8 @@ public sealed partial class SoftwareUpdaterViewModel
         foreach (var item in Items)
         {
             if (item.IsUpdating || running.Contains(item.Id)) continue;
-            var last = SoftwareUpdateHistory.LatestFor(saved, item.Id);
+            var last = SoftwareUpdateHistory.LatestFor(saved.Where(e =>
+                string.Equals(e.Source ?? "winget", item.Source, StringComparison.OrdinalIgnoreCase)), item.Id);
             item.LastResultNote = SoftwareUpdateHistory.LastResultNote(last, now);
             item.LastHistoryId = last?.Id;
         }
@@ -216,14 +217,14 @@ public sealed partial class SoftwareUpdaterViewModel
         // Recheck the source and installed version, and honour exclusions changed since this attempt.
         await CheckAsync();
         if (Error != null || IsBusy || IsUpdating) return;
-        var source = entry.Source is null or "winget" ? "winget" : entry.Source;
+        var source = entry.Source ?? "winget";
         var target = Items.FirstOrDefault(i => string.Equals(i.Id, entry.PackageId, StringComparison.OrdinalIgnoreCase)
-            && string.Equals(string.IsNullOrEmpty(i.Source) ? "winget" : i.Source, source, StringComparison.OrdinalIgnoreCase));
+            && string.Equals(i.Source, source, StringComparison.OrdinalIgnoreCase));
         SelectedHistoryItem = null;
         SelectedTab = "Updates";
         if (target is null)
         {
-            StatusText = Exclusions.Any(e => e.Matches(entry.PackageId, entry.Source))
+            StatusText = Exclusions.Any(e => e.Matches(entry.PackageId, source))
                 ? "To retry, open Excluded software and choose Restore selected."
                 : "No eligible update was found for this package and source. It may already be current, unavailable or excluded.";
             return;

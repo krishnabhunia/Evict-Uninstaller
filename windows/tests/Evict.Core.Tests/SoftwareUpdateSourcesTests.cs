@@ -131,6 +131,7 @@ public sealed class SoftwareUpdateSourcesTests
     }
 
     [Theory]
+    [InlineData("", "winget.exe", "upgrade --id")]
     [InlineData("winget", "winget.exe", "upgrade --id")]
     [InlineData("msstore", "winget.exe", "--source \"msstore\"")]
     [InlineData("chocolatey", "choco.exe", "upgrade \"sample\"")]
@@ -153,11 +154,13 @@ public sealed class SoftwareUpdateSourcesTests
         Assert.True(result.Ok);
         Assert.Equal(expectedExe, executedExe);
         Assert.Contains(expectedArgument, executedArgs);
+        if (source.Length == 0) Assert.DoesNotContain("--source", executedArgs);
     }
 
     [Theory]
     [InlineData("winget", unchecked((int)0x8A15010C))]
     [InlineData("winget", unchecked((int)0x8A150077))]
+    [InlineData("winget", unchecked((int)0x8A150005))]
     [InlineData("msstore", unchecked((int)0x800704C7))]
     [InlineData("chocolatey", 1602)]
     [InlineData("scoop", 1223)]
