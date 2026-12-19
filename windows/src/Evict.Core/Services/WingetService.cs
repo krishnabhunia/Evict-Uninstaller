@@ -9,7 +9,12 @@ namespace Evict.Core.Services;
 /// Software Updater backed by the Windows Package Manager (winget). Lists upgradable packages by
 /// parsing the fixed-width table "winget upgrade" prints, and upgrades them one at a time.
 /// </summary>
-public sealed record WingetUpgradeResult(bool Ok, string Message, bool OutcomeKnown = true);
+public sealed record WingetUpgradeResult(bool Ok, string Message, bool OutcomeKnown = true, bool Cancelled = false)
+{
+    // Installer and authentication cancellations from Windows or WinGet.
+    internal static bool IsInstallerCancellation(int exitCode) =>
+        unchecked((uint)exitCode) is 1602 or 1223 or 0x80070642 or 0x800704C7 or 0x8A150005 or 0x8A150077 or 0x8A15010C;
+}
 
 public sealed class WingetService
 {
@@ -186,6 +191,7 @@ public sealed class WingetService
             var res = await _runCaptured(winget, args, ct, TimeSpan.FromMinutes(30), onLine).ConfigureAwait(false);
             var text = (res.StdOut + "\n" + res.StdErr);
             if (res.TimedOut) return new(false, "The update timed out. The installer result is unknown; check for updates again.", false);
+            if (WingetUpgradeResult.IsInstallerCancellation(res.ExitCode)) return new(false, "Cancelled.", Cancelled: true);
             // Installed but Windows must restart to finish: a success, not a failure (design SH1 "restart needed").
             if (IsRestartToFinish(res.ExitCode, text)) return new(true, RestartToFinishMessage);
             bool ok = res.ExitCode == 0;
@@ -285,12 +291,13 @@ public sealed class WingetService
     public const string RestartToFinishMessage = "Updated – restart Windows to finish.";
 
     /// <summary>
-    /// The package was installed but needs a restart: winget's 0x8A150109, an installer's 3010 / 1641 (Windows
+    /// The package was installed but needs a restart: winget 0x8A150109 / 0x8A15010B, installer 3010 / 1641 (Windows
     /// Installer "reboot required" / "reboot started"), or winget's "Restart your PC to finish installation".
     /// </summary>
     public static bool IsRestartToFinish(int exitCode, string output)
-        => unchecked((uint)exitCode) == 0x8A150109 || exitCode is 3010 or 1641
+        => unchecked((uint)exitCode) is 0x8A150109 or 0x8A15010B or 3010 or 1641
            || (exitCode == 0 && (output.Contains("0x8A150109", StringComparison.OrdinalIgnoreCase)
+               || output.Contains("0x8A15010B", StringComparison.OrdinalIgnoreCase)
                || output.Contains("restart your pc to finish", StringComparison.OrdinalIgnoreCase)));
 
     /// <summary>True for the message <see cref="UpgradeAsync"/> returns when a restart is needed to finish.</summary>

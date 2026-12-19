@@ -125,6 +125,7 @@ public sealed class ScoopService
         var res = await _run("powershell.exe", BuildPowerShellArguments(script, "update", pkg.Id), ct,
             TimeSpan.FromMinutes(30), onLine).ConfigureAwait(false);
         if (res.TimedOut) return new(false, "Scoop timed out; check the installed version before retrying.", false);
+        if (WingetUpgradeResult.IsInstallerCancellation(res.ExitCode)) return new(false, "Cancelled.", Cancelled: true);
         return res.Success ? new(true, "Updated.")
             : new(false, $"Scoop failed ({res.ExitCode}): {WingetService.LastUseful(res.StdErr + "\n" + res.StdOut)}");
     }

@@ -80,6 +80,7 @@ public sealed class ChocolateyService
         var result = await _run(exe, $"upgrade \"{pkg.Id}\" --yes --no-progress --no-color", ct,
             TimeSpan.FromMinutes(30), onLine).ConfigureAwait(false);
         if (result.TimedOut) return new(false, "Chocolatey timed out; check the installed version before retrying.", false);
+        if (WingetUpgradeResult.IsInstallerCancellation(result.ExitCode)) return new(false, "Cancelled.", Cancelled: true);
         if (result.ExitCode is 3010 or 1641) return new(true, WingetService.RestartToFinishMessage);
         if (result.ExitCode == 0) return new(true, "Updated.");
         return new(false, $"Chocolatey failed ({result.ExitCode}): {WingetService.LastUseful(result.StdErr + "\n" + result.StdOut)}");

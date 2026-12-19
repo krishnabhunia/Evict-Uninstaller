@@ -131,6 +131,7 @@ public sealed class SoftwareUpdateSourcesTests
     }
 
     [Theory]
+    [InlineData("", "winget.exe", "upgrade --id")]
     [InlineData("winget", "winget.exe", "upgrade --id")]
     [InlineData("msstore", "winget.exe", "--source \"msstore\"")]
     [InlineData("chocolatey", "choco.exe", "upgrade \"sample\"")]
@@ -153,6 +154,29 @@ public sealed class SoftwareUpdateSourcesTests
         Assert.True(result.Ok);
         Assert.Equal(expectedExe, executedExe);
         Assert.Contains(expectedArgument, executedArgs);
+        if (source.Length == 0) Assert.DoesNotContain("--source", executedArgs);
+    }
+
+    [Theory]
+    [InlineData("winget", unchecked((int)0x8A15010C))]
+    [InlineData("winget", unchecked((int)0x8A150077))]
+    [InlineData("winget", unchecked((int)0x8A150005))]
+    [InlineData("msstore", unchecked((int)0x800704C7))]
+    [InlineData("chocolatey", 1602)]
+    [InlineData("scoop", 1223)]
+    public async Task InstallerCancellationIsNotAnUpdateFailure(string source, int code)
+    {
+        Task<ProcessResult> Run(string exe, string args, CancellationToken ct, TimeSpan timeout, Action<string>? onLine) =>
+            Task.FromResult(new ProcessResult { ExitCode = code });
+        var service = new SoftwareUpdateSourcesService(new WingetService(() => "winget.exe", Run),
+            new ChocolateyService(() => "choco.exe", Run), new ScoopService(() => "scoop.ps1", Run));
+        var package = new UpgradablePackage { Id = "sample", Name = "Sample", Source = source };
+        var result = await service.UpgradeWithResultAsync(package, CancellationToken.None);
+        Assert.True(result.Cancelled);
+        Assert.True(result.OutcomeKnown);
+        var (outcome, _) = SoftwareUpdateHistory.Describe(package.Name, null, result.Ok, result.Message, result.Cancelled);
+        Assert.Equal(SoftwareUpdateOutcome.Cancelled, outcome);
+        Assert.Empty(SoftwareUpdateExclusion.AddFailures([], [(package, outcome)]));
     }
 
     private static WingetService DisabledWinget() => new(() => null, (_, _, _, _, _) => throw new InvalidOperationException());

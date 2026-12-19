@@ -37,6 +37,26 @@ public sealed partial class SoftwareUpdaterViewModel : ObservableObject, IActiva
     public ObservableCollection<SoftwareUpdateExclusion> Exclusions { get; } = new();
     public string ExclusionsLabel => $"Excluded software ({Exclusions.Count})";
     public bool CanEditSelection => !IsBusy && !IsUpdating;
+    [ObservableProperty] private string? _exclusionError;
+
+    public string AutoExclusionNote => Exclusions.Count(e => e.AutoExcluded) switch
+    {
+        0 => "",
+        1 => "1 program excluded after a failed update",
+        var count => $"{count} programs excluded after failed updates",
+    };
+
+    public bool AutoExcludeFailedUpdates
+    {
+        get => _services.Settings.Current.AutoExcludeFailedUpdates;
+        set
+        {
+            if (!CanEditSelection || value == AutoExcludeFailedUpdates) return;
+            ExclusionError = _services.Settings.TrySaveUpdateExclusions(Exclusions.ToList(), value)
+                ? null : "Could not save the setting. The previous setting still applies.";
+            OnPropertyChanged();
+        }
+    }
 
     private CancellationTokenSource? _cts;
 
@@ -176,17 +196,16 @@ public sealed partial class SoftwareUpdaterViewModel : ObservableObject, IActiva
 
     private bool SaveExclusions(List<SoftwareUpdateExclusion> updated)
     {
-        var previous = _services.Settings.Current.SoftwareUpdateExclusions;
-        _services.Settings.Current.SoftwareUpdateExclusions = updated;
-        if (!_services.Settings.TrySave())
+        if (!_services.Settings.TrySaveUpdateExclusions(updated, AutoExcludeFailedUpdates))
         {
-            _services.Settings.Current.SoftwareUpdateExclusions = previous;
-            Error = "Could not save exclusions. Check that Evict's settings folder is writable and try again.";
+            ExclusionError = "Could not save exclusions. The list is unchanged. Check that Evict's settings folder is writable.";
             return false;
         }
+        ExclusionError = null;
         Exclusions.Clear();
         foreach (var exclusion in updated) Exclusions.Add(exclusion);
         OnPropertyChanged(nameof(ExclusionsLabel));
+        OnPropertyChanged(nameof(AutoExclusionNote));
         RebuildItems();
         return true;
     }
@@ -244,7 +263,7 @@ public sealed partial class SoftwareUpdaterViewModel : ObservableObject, IActiva
             t.Status = "Waiting…"; t.IsUpdating = false; t.LastResultNote = "";
             var entry = new SoftwareUpdateHistoryEntry
             {
-                Name = t.Name, PackageId = t.Id, Source = string.IsNullOrEmpty(t.Package.Source) ? "winget" : t.Package.Source,
+                Name = t.Name, PackageId = t.Id, Source = t.Source,
                 FromVersion = t.Package.InstalledVersion, ToVersion = t.Package.AvailableVersion,
                 StartedUtc = DateTime.UtcNow, Outcome = SoftwareUpdateOutcome.Waiting, StartedBy = startedBy,
                 Message = "Starts when a slot is free.",
@@ -266,7 +285,7 @@ public sealed partial class SoftwareUpdaterViewModel : ObservableObject, IActiva
             {
                 bool neverStarted = entry.Outcome == SoftwareUpdateOutcome.Waiting;
                 var (outcome, message) = SoftwareUpdateHistory.Describe(t.Name, t.Package.InstalledVersion, success, msg, cancelled);
-                if (!neverStarted && (cancelled || !outcomeKnown))
+                if (!neverStarted && !outcomeKnown)
                 {
                     outcome = SoftwareUpdateOutcome.Interrupted;
                     message = "The installer result could not be confirmed. Check for updates again before retrying.";
@@ -323,12 +342,12 @@ public sealed partial class SoftwareUpdaterViewModel : ObservableObject, IActiva
                         OverallProgress = 100.0 * DoneCount / Math.Max(1, TotalCount);
                         StatusText = $"Updating… {DoneCount} of {TotalCount} done, {targets.Count(i => i.IsUpdating)} running";
                     });
-                    await FinishAsync(t, success, msg, cancelled: false, outcomeKnown: result.OutcomeKnown);
+                    await FinishAsync(t, success, msg, cancelled: result.Cancelled, outcomeKnown: result.OutcomeKnown);
                 }
                 catch (OperationCanceledException)
                 {
                     await ui.InvokeAsync(() => { t.IsUpdating = false; t.Status = "Cancelled."; DoneCount++; OverallProgress = 100.0 * DoneCount / Math.Max(1, TotalCount); });
-                    await FinishAsync(t, false, "Cancelled.", true);
+                    await FinishAsync(t, false, "Cancelled.", cancelled: true, outcomeKnown: false);
                 }
                 catch (Exception ex)
                 {
@@ -338,6 +357,15 @@ public sealed partial class SoftwareUpdaterViewModel : ObservableObject, IActiva
                 finally { if (entered) gate.Release(); }
             }).ToList();
             await Task.WhenAll(tasks);
+
+            // Apply the final outcomes once on the UI thread, before any post-update scan.
+            // Exclusions use the original package identity, including a blank source.
+            if (AutoExcludeFailedUpdates)
+            {
+                var updated = SoftwareUpdateExclusion.AddFailures(Exclusions,
+                    targets.Select(t => (t.Package, live[t].Outcome)));
+                if (updated.Count > Exclusions.Count) SaveExclusions(updated);
+            }
             StatusText = SoftwareUpdateHistory.Summary(live.Values.ToList()) ?? "No update results were recorded.";
         }
         catch (OperationCanceledException) { StatusText = "Cancelled."; }
