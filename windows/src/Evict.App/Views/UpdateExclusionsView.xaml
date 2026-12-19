@@ -30,7 +30,7 @@
                 </Border>
                 <Grid>
                     <DataGrid x:Name="ExcludedList" Style="{StaticResource DataGrid.Flat}"
-                              ItemsSource="{Binding Source={StaticResource FilteredExclusions}}"
+                              ItemsSource="{Binding Mode=OneWay, Source={StaticResource FilteredExclusions}}"
                               RowHeight="{Binding RowHeight, ElementName=Pane}" ColumnHeaderHeight="32"
                               IsEnabled="{Binding CanEditSelection}" AutomationProperties.Name="Excluded software">
                         <DataGrid.RowStyle>

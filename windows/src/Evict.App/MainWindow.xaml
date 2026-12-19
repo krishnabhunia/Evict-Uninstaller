@@ -174,7 +174,7 @@
                         CommandParameter="{x:Static vm:PageKey.Settings}" ToolTip="Settings" AutomationProperties.Name="Settings" Margin="0,10" />
                 <Button DockPanel.Dock="Bottom" Style="{StaticResource RailIcon}" Content="&#xE708;" Click="ToggleTheme"
                         ToolTip="{Binding Text, ElementName=ThemeLabel}" AutomationProperties.Name="{Binding Text, ElementName=ThemeLabel}" />
-                <ItemsControl ItemsSource="{Binding Source={StaticResource IconNavItems}}">
+                <ItemsControl ItemsSource="{Binding Mode=OneWay, Source={StaticResource IconNavItems}}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate DataType="{x:Type vm:NavItemViewModel}">
                             <RadioButton Content="{Binding Glyph}" GroupName="IconNav" IsChecked="{Binding IsSelected, Mode=TwoWay}"
