@@ -1,5 +1,15 @@
 # Changelog
 
+## 4.5.0 — 2026-12-19
+
+<!-- Evict automatic release; base: win-v4.4.0 -->
+
+- ChatGPT-Evict-Updates-Window-Redesign (#53)
+- The Windows Updates page gives the program list most of the window. Available, History and Excluded have compact counts and the action bar stays visible during updates.
+- Press F8 or choose Expand list to hide the sidebar and heading. Use Restore view or F8 to return. Choose adaptive, compact or comfortable rows in View options.
+- Search programs with Ctrl+F, filter by source or status, sort the columns and open row details. Update and exclude actions use only visible checked programs. Clear removes all checkmarks.
+- The Excluded tab brings manual and automatic exclusions together. Restore individual entries or the complete list. Update output opens on demand. Seven-day history retains retry, details, CSV export and recovery controls.
+
 ## 4.4.0 — 2026-12-19
 
 <!-- Evict automatic release; base: win-v4.3.2 -->
