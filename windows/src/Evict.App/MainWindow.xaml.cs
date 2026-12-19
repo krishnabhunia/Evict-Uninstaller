@@ -1,9 +1,12 @@
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Shell;
 using Evict.App.Services;
+using Evict.App.ViewModels;
 using Evict.Core.Services;
 
 namespace Evict.App;
@@ -28,6 +31,7 @@ public partial class MainWindow : Window
         ApplyScale(App.UiState.Scale);
         App.UiState.PropertyChanged += (_, args) => { if (args.PropertyName == nameof(UiState.Scale)) ApplyScale(App.UiState.Scale); };
         BodyScroll.SizeChanged += (_, _) => FitBody();
+        Body.SizeChanged += (_, _) => SizeNavigation();
         PreviewKeyDown += OnPreviewKeyDown;
         Closing += (_, e) =>
         {
@@ -66,6 +70,7 @@ public partial class MainWindow : Window
     private void ApplyScale(double s)
     {
         Body.LayoutTransform = Math.Abs(s - 1.0) < 0.001 ? Transform.Identity : new ScaleTransform(s, s);
+        SizeCaption();
         FitBody();
     }
 
@@ -84,8 +89,85 @@ public partial class MainWindow : Window
         if (e.ViewportWidthChange != 0 || e.ViewportHeightChange != 0) FitBody();
     }
 
+    // The narrow rail is local to Updates. Keep a manual choice when resizing,
+    // but let other pages continue using the standard shell.
+    private bool? _compactSidebar;
+
+    private void OnPageChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        Navigation.ClearValue(VisibilityProperty);
+        if (e.OldValue is SoftwareUpdaterViewModel previous) previous.IsListExpanded = false;
+        if (e.NewValue is SoftwareUpdaterViewModel updates)
+        {
+            RefreshThemeLabel();
+            Navigation.SetBinding(VisibilityProperty, new Binding(nameof(SoftwareUpdaterViewModel.IsListExpanded))
+            {
+                Source = updates, Converter = (IValueConverter)FindResource("InvBoolToVis"),
+            });
+        }
+        SizeCaption();
+        SizeNavigation();
+    }
+
+    private void SizeCaption()
+    {
+        // Chrome is unscaled. At 80% zoom the expanded toolbar occupies only
+        // 42 pixels, so a fixed 56-pixel drag area would swallow column clicks.
+        var chrome = WindowChrome.GetWindowChrome(this);
+        double height = PageHost.DataContext is SoftwareUpdaterViewModel
+            ? Math.Min(56, Math.Floor(51 * App.UiState.Scale) - chrome.ResizeBorderThickness.Top) : 56;
+        if (chrome.CaptionHeight == height) return;
+        if (chrome.IsFrozen)
+        {
+            chrome = (WindowChrome)chrome.Clone();
+            WindowChrome.SetWindowChrome(this, chrome);
+        }
+        chrome.CaptionHeight = height;
+    }
+
+    private void RefreshThemeLabel()
+    {
+        ThemeLabel.Text = App.Services.Settings.Current.Theme == "Dark" ? "Light mode" : "Dark mode";
+        System.Windows.Automation.AutomationProperties.SetName(ThemeButton, ThemeLabel.Text);
+    }
+
+    private void ToggleTheme(object sender, RoutedEventArgs e)
+    {
+        var settings = App.Services.Settings;
+        settings.Current.Theme = settings.Current.Theme == "Dark" ? "Light" : "Dark";
+        App.ApplyTheme(settings.Current.Theme);
+        settings.Save();
+        RefreshThemeLabel();
+    }
+
+    private void ToggleSidebar(object sender, RoutedEventArgs e)
+    {
+        _compactSidebar = FullNavigation.Visibility == Visibility.Visible;
+        SizeNavigation();
+    }
+
+    private void SizeNavigation()
+    {
+        bool updates = PageHost.DataContext is SoftwareUpdaterViewModel;
+        // Leave at least 660 logical pixels for the list at high zoom.
+        bool canShowSidebar = Body.ActualWidth >= 900;
+        bool compact = updates && (!canShowSidebar || (_compactSidebar ?? Body.ActualWidth < 1070));
+        ShowSidebarButton.IsEnabled = canShowSidebar;
+        ShowSidebarButton.ToolTip = canShowSidebar ? "Show sidebar" : "Widen the window or zoom out to show the sidebar";
+        FullNavigation.Width = updates ? 199 : 231;
+        FullNavigation.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        IconNavigation.Visibility = compact ? Visibility.Visible : Visibility.Collapsed;
+        PageHost.Margin = updates ? new Thickness(20, 0, 20, 0) : default;
+    }
+
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
+        if (e.Key == Key.F8 && Keyboard.Modifiers == ModifierKeys.None && PageHost.DataContext is SoftwareUpdaterViewModel updates)
+        {
+            if (!e.IsRepeat) updates.IsListExpanded = !updates.IsListExpanded;
+            e.Handled = true;
+            return;
+        }
         if (e.Key == Key.F1 && Keyboard.Modifiers == ModifierKeys.None)
         {
             ((ViewModels.MainViewModel)DataContext).OpenInfoCommand.Execute("build"); e.Handled = true; return;
@@ -99,6 +181,18 @@ public partial class MainWindow : Window
             case Key.K:
                 ((ViewModels.MainViewModel)DataContext).OpenSearchCommand.Execute(null); e.Handled = true; break;
         }
+    }
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        // A focused editor or drop-down gets the first chance to handle Escape.
+        if (!e.Handled && e.Key == Key.Escape && Keyboard.Modifiers == ModifierKeys.None &&
+            PageHost.DataContext is SoftwareUpdaterViewModel { IsListExpanded: true } updates)
+        {
+            updates.IsListExpanded = false;
+            e.Handled = true;
+        }
+        base.OnKeyDown(e);
     }
 
     private void OnMinimize(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;

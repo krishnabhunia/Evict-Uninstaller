@@ -89,13 +89,36 @@ class WindowsOrangeRedesignTests(unittest.TestCase):
                         "AllSelected", "SelectedCount", "UninstallSelectedCommand"):
             self.assertIn(binding, programs)
         for command in ("SelectAllCommand", "SelectNoneCommand", "ExcludeSelectedCommand",
-                        "ManageExclusionsCommand", "UpdateSelectedCommand", "ShowHistoryCommand"):
+                        "UpdateSelectedCommand", "OpenHistoryEntryCommand", "ToggleExpandCommand",
+                        "ToggleOutputCommand", "ClearFiltersCommand", "CancelUpdateCommand"):
             self.assertIn(command, updater)
         for binding in ("HistoryCount", "HistoryView", "HistoryFilter", "ExclusionsLabel"):
             self.assertIn(binding, updater)
-        self.assertIn("HISTORY · 7 DAYS", updater)
+        self.assertIn("Last 7 days", updater)
         self.assertIn("No supported package manager found", updater)
         self.assertIn("UpdaterAvailable", updater)
+
+    def test_updates_list_uses_remaining_space_and_keeps_controls_accessible(self) -> None:
+        root = ET.parse(VIEWS / "SoftwareUpdaterView.xaml").getroot()
+        grid = next(n for n in root.iter() if n.get(XAML_NS + "Name") == "ProgramsGrid")
+        self.assertEqual(grid.get("ItemsSource"), "{Binding AvailableView}")
+        self.assertNotIn("Height", grid.attrib)
+        self.assertNotIn("MaxHeight", grid.attrib)
+        self.assertEqual([n.get("Header") for n in grid.iter() if n.tag.endswith("DataGridTemplateColumn")],
+                         ["Select", "Program", "Package ID", "Installed", "Available", "Source", "Status", None])
+        self.assertFalse(any(n.tag.endswith("UniformGrid") for n in root.iter()))
+        tabs = [n.get("IsChecked", "") for n in root.iter() if n.get("GroupName") == "UpdaterTabs"]
+        for section in ("Updates", "History", "Excluded"):
+            self.assertTrue(any(f"ConverterParameter={section}," in tab for tab in tabs))
+        for binding in ("SearchText", "SourceFilter", "StatusFilter", "IncludeUnknown",
+                        "AllVisibleSelected", "ParallelUpdates", "IsOutputOpen"):
+            self.assertTrue(any(binding in v for n in root.iter() for v in n.attrib.values()), binding)
+        shell = read(APP / "MainWindow.xaml.cs")
+        self.assertIn("Key.F8", shell)
+        self.assertIn("Key.Escape", shell)
+        pane = read(VIEWS / "UpdateExclusionsView.xaml")
+        for binding in ("AutoExcludeFailedUpdates", "Restore selected", "Restore all", "Reason", "CanEditSelection"):
+            self.assertIn(binding, pane)
 
     def test_uninstall_safeguards_rd1_stepper_and_activity_recovery(self) -> None:
         wizard = read(VIEWS / "UninstallWizardWindow.xaml")
