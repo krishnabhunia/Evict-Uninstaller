@@ -196,7 +196,7 @@
                         <TextBlock Text="Text size" Style="{StaticResource Text.Body}" VerticalAlignment="Center" Margin="0,0,12,0" />
                         <ComboBox ItemsSource="{Binding TextSizeOptions}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding TextSize, Mode=TwoWay}" Width="200" />
                     </StackPanel>
-                    <TextBlock Text="Use Ctrl +, Ctrl − or Ctrl 0 to change or reset the text size anywhere in Evict." Style="{StaticResource Text.Caption}" Margin="0,4,0,0" />
+                    <TextBlock Text="Ctrl + / Ctrl − / Ctrl 0 also work anywhere in the app." Style="{StaticResource Text.Caption}" Margin="0,4,0,0" />
                 </StackPanel>
             </Border>
 

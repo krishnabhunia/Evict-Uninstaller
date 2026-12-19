@@ -1,5 +1,21 @@
 # Changelog
 
+## 4.6.0 — 2026-12-19
+
+<!-- Evict automatic release; base: win-v4.5.0 -->
+
+- Claude : Feature: Apps window gives the lists more room — one-line heading, no stat cards, details panel on click (AL2 B, #57) — 4.6.0
+- The Apps pages show more of the list: about 13 programs instead of 9 in a maximized window at the default text size. Text sizes are unchanged.
+- Programs no longer has the four stat cards. The same counts are on the All, Recently installed, Large and Problems chips.
+- The title and subtitle share one line, and the search box and buttons sit on the same line as the Programs, Store apps and Browser extensions tabs.
+- Rows on Programs and Store apps are 44 px high instead of 48 px, and the list header is 34 px instead of 40 px.
+- The details panel on Programs opens only after you click a program, so the list has the full width until then. A right-click opens only the menu, and ticking a checkbox or pressing Uninstall on a row does not open the panel.
+- The details panel has a close button, and its Uninstall, Force Uninstall and Remove entry buttons stay at the bottom while the details scroll.
+- The Uninstall button on each row shows the whole word; it was cut to "Uninstal".
+- Every other page keeps its heading and its 48 px rows. The Updates page already has its own layout from 4.5.0.
+- Browser extension rows were already about 41 px high, so that list keeps its rows.
+- The Mac app is not changed.
+
 ## 4.5.0 — 2026-12-19
 
 <!-- Evict automatic release; base: win-v4.4.0 -->

@@ -19,51 +19,37 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <Grid Grid.Row="0">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <StackPanel>
-                <TextBlock Style="{StaticResource Text.Subtitle}" Margin="0,2,0,0" Text="Microsoft Store and pre-installed (UWP / MSIX) apps, including bloatware Windows ships with. Apps marked non-removable by Windows are greyed out." />
-            </StackPanel>
-            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
-                <TextBox Style="{StaticResource TextBox.Search}" Width="240" Tag="Search apps…" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=150}" />
-                <Button Style="{StaticResource Button.Secondary}" Command="{Binding RefreshCommand}" Margin="8,0,0,0" Padding="10,7">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="&#xE72C;" Style="{StaticResource Icon}" FontSize="14" />
-                        <TextBlock Text="Refresh" Margin="7,0,0,0" />
-                    </StackPanel>
-                </Button>
-            </StackPanel>
-        </Grid>
-
+        <!-- Search and Refresh sit beside the page tabs: Views/HeaderToolbars.xaml. -->
         <!-- Filters -->
-        <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,14,0,0">
+        <DockPanel Grid.Row="0" Margin="0,4,0,0">
+            <TextBlock DockPanel.Dock="Right" Text="{Binding StatusText}" Style="{StaticResource Text.Caption}" VerticalAlignment="Center" Margin="16,0,0,0" MaxWidth="460" TextTrimming="CharacterEllipsis"
+                       ToolTip="{Binding StatusText}" Visibility="{Binding StatusText, Converter={StaticResource BoolToVis}}" />
+            <StackPanel Orientation="Horizontal">
             <ToggleButton Style="{StaticResource Button.Chip}" IsChecked="{Binding OnlyBloatware}" Content="Bloatware only" />
             <ToggleButton Style="{StaticResource Button.Chip}" IsChecked="{Binding ShowSystem}" Content="Show system apps" Margin="8,0,0,0" />
             <ToggleButton Style="{StaticResource Button.Chip}" IsChecked="{Binding ShowFrameworks}" Content="Show frameworks" Margin="8,0,0,0" />
             <Button Style="{StaticResource Button.Link}" Content="Select all bloatware" Command="{Binding SelectBloatwareCommand}" Margin="16,0,0,0" />
             <CheckBox IsChecked="{Binding AllUsers}" IsEnabled="{Binding CanChangeScope}" Content="All user accounts" Margin="24,0,0,0" ToolTip="List and remove apps for every user account (requires administrator)" />
             <CheckBox IsChecked="{Binding AlsoRemoveProvisioned}" IsEnabled="{Binding CanChangeScope}" Content="Also de-provision" Margin="16,0,0,0" ToolTip="Also remove the provisioned package so the app does not reappear for new user accounts (requires administrator)" />
-        </StackPanel>
+            </StackPanel>
+        </DockPanel>
 
-        <Grid Grid.Row="2" Margin="0,10,0,0">
-            <TextBlock Text="{Binding StatusText}" Style="{StaticResource Text.Caption}" Visibility="{Binding StatusText, Converter={StaticResource BoolToVis}}" />
-            <ProgressBar IsIndeterminate="True" Width="220" HorizontalAlignment="Right" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}" />
-        </Grid>
+        <DockPanel Grid.Row="1" Margin="0,8,0,0">
+            <ProgressBar DockPanel.Dock="Right" IsIndeterminate="True" Width="220" Margin="16,0,0,0" VerticalAlignment="Center" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}" />
+            <TextBlock Style="{StaticResource Text.Caption}" TextTrimming="CharacterEllipsis"
+                       Text="Microsoft Store and pre-installed (UWP / MSIX) apps, including bloatware Windows ships with. Apps marked non-removable by Windows are greyed out." />
+        </DockPanel>
 
-        <Border Grid.Row="3" Style="{StaticResource Card}" Padding="0" Margin="0,8,0,0">
+        <Border Grid.Row="2" Style="{StaticResource Card}" Padding="0" Margin="0,8,0,0">
             <Grid>
-                <DataGrid Style="{StaticResource DataGrid.Flat}" ItemsSource="{Binding View}" SelectedItem="{Binding SelectedItem, Mode=TwoWay}" ContextMenu="{StaticResource RowMenu}">
+                <DataGrid Style="{StaticResource DataGrid.Compact}" ItemsSource="{Binding View}" SelectedItem="{Binding SelectedItem, Mode=TwoWay}" ContextMenu="{StaticResource RowMenu}">
                     <DataGrid.RowStyle>
-                        <Style TargetType="DataGridRow" BasedOn="{StaticResource DataGrid.Row}">
+                        <Style TargetType="DataGridRow" BasedOn="{StaticResource DataGrid.Row.Compact}">
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding IsRemovable}" Value="False">
                                     <Setter Property="Opacity" Value="0.55" />
@@ -134,12 +120,12 @@
             </Grid>
         </Border>
 
-        <Expander Grid.Row="4" Header="Last removal results" Margin="0,10,0,0" Foreground="{DynamicResource Brush.Text.Secondary}"
+        <Expander Grid.Row="3" Header="Last removal results" Margin="0,10,0,0" Foreground="{DynamicResource Brush.Text.Secondary}"
                   Visibility="{Binding OperationResultsText, Converter={StaticResource BoolToVis}}">
             <TextBox Style="{StaticResource TextBox.Log}" Height="100" Text="{Binding OperationResultsText, Mode=OneWay}" Margin="0,6,0,0" />
         </Expander>
 
-        <Grid Grid.Row="5" Margin="0,12,0,0">
+        <Grid Grid.Row="4" Margin="0,12,0,0">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />

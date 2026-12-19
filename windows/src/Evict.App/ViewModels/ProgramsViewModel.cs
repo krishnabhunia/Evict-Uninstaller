@@ -76,10 +76,16 @@ public sealed partial class ProgramsViewModel : ObservableObject, IActivatable
     [ObservableProperty] private bool _progressIndeterminate = true;
     [ObservableProperty] private string _searchText = "";
     [ObservableProperty] private ProgramTab _selectedTab = ProgramTab.All;
-    [ObservableProperty] private ProgramItemViewModel? _selectedItem;
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(IsDetailsVisible))] private ProgramItemViewModel? _selectedItem;
     [ObservableProperty] private int _selectedCount;
     [ObservableProperty] private bool? _allSelected = false;
-    [ObservableProperty] private bool _showDetails = true;
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(IsDetailsVisible))] private bool _showDetails = true;
+    /// <summary>True once a program was clicked; the × on the details panel sets it back to false.</summary>
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(IsDetailsVisible))] private bool _isDetailsOpen;
+
+    /// <summary>The details panel takes room from the list only while it has a program to show:
+    /// the switch beside the page tabs is on, a program was clicked and it is still selected.</summary>
+    public bool IsDetailsVisible => ShowDetails && IsDetailsOpen && SelectedItem != null;
     [ObservableProperty] private string _summaryText = "";
 
     public int CountAll => Items.Count;
@@ -430,6 +436,29 @@ public sealed partial class ProgramsViewModel : ObservableObject, IActivatable
 
     [RelayCommand]
     private void ToggleDetails() => ShowDetails = !ShowDetails;
+
+    /// <summary>Called when the selected row changes. A click or the keyboard opens the details panel;
+    /// <paramref name="quiet"/> is true for a right-click (menu only) and for a click on a row's
+    /// checkbox or Uninstall button, which must not open it.</summary>
+    public void OnRowChosen(bool quiet)
+    {
+        if (!quiet && SelectedItem != null) IsDetailsOpen = true;
+    }
+
+    /// <summary>Double-click on a row: show its details even when the panel was closed or switched off.</summary>
+    public void OpenDetails()
+    {
+        ShowDetails = true;
+        if (SelectedItem != null) IsDetailsOpen = true;
+    }
+
+    [RelayCommand]
+    private void CloseDetails() => IsDetailsOpen = false;
+
+    partial void OnShowDetailsChanged(bool value)
+    {
+        if (value && SelectedItem != null) IsDetailsOpen = true;
+    }
 
     [RelayCommand]
     private void SelectTab(string? tab)

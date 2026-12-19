@@ -27,16 +27,6 @@ public sealed partial class UpgradeItemViewModel : ObservableObject
     public string Installed => Package.InstalledVersion ?? "—";
     public string Available => Package.AvailableVersion ?? "—";
     public string Source => Package.Source ?? "";
-    public string OutputLabel => $"{Name} · {SourceLabel}";
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(OutputCommand))]
-    private string? _commandPreview;
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(OutputCommand))]
-    private string? _runCommand;
-    public string? OutputCommand => RunCommand ?? CommandPreview;
-    [ObservableProperty] private string? _terminal;
-    public ObservableCollection<string> OutputLines { get; } = new();
 }
 
 public sealed partial class SoftwareUpdaterViewModel : ObservableObject, IActivatable
@@ -83,27 +73,7 @@ public sealed partial class SoftwareUpdaterViewModel : ObservableObject, IActiva
     }
 
     public ObservableCollection<UpgradeItemViewModel> Items { get; } = new();
-    // Retain the run's own package objects after rescanning, even when a successful
-    // update or an exclusion removes the program from Available.
-    [ObservableProperty] private IReadOnlyList<UpgradeItemViewModel> _outputPrograms = [];
-    [ObservableProperty] private UpgradeItemViewModel? _outputProgram;
-    private bool _hasRun;
-    public string OutputCaption => IsUpdating ? "Updating now" : _hasRun ? "Last update run" : "Selected programs";
     public ObservableCollection<string> LogLines { get; } = new();
-
-    private void RefreshOutputPreview()
-    {
-        if (_hasRun || !IsOutputOpen) return;
-        OutputPrograms = SelectedVisible.ToList();
-        OutputProgram = OutputPrograms.FirstOrDefault();
-    }
-
-    partial void OnIsOutputOpenChanged(bool value) => RefreshOutputPreview();
-
-    partial void OnIncludeUnknownChanged(bool value)
-    {
-        foreach (var item in Items) item.CommandPreview = WingetService.PreviewUpgradeCommand(item.Package, value);
-    }
 
     [ObservableProperty] private bool _isBusy;
     [ObservableProperty] private bool _isUpdating;
@@ -149,11 +119,7 @@ public sealed partial class SoftwareUpdaterViewModel : ObservableObject, IActiva
     }
 
     partial void OnIsBusyChanged(bool value) { RefreshCommands(); OnPropertyChanged(nameof(Summary)); }
-    partial void OnIsUpdatingChanged(bool value)
-    {
-        RefreshCommands();
-        OnPropertyChanged(nameof(OutputCaption));
-    }
+    partial void OnIsUpdatingChanged(bool value) => RefreshCommands();
 
     private void RefreshCommands()
     {
@@ -214,7 +180,6 @@ public sealed partial class SoftwareUpdaterViewModel : ObservableObject, IActiva
     private void UpdateSelection()
     {
         SelectedCount = SelectedVisible.Count();
-        RefreshOutputPreview();
         OnPropertyChanged(nameof(AllVisibleSelected));
         OnPropertyChanged(nameof(VisibleCount));
         OnPropertyChanged(nameof(HasNoMatches));
@@ -242,7 +207,6 @@ public sealed partial class SoftwareUpdaterViewModel : ObservableObject, IActiva
             {
                 IsSelected = old?.IsSelected ?? first,
                 IsDuplicate = !first,
-                CommandPreview = WingetService.PreviewUpgradeCommand(package, IncludeUnknown),
                 Program = program,
             };
             program?.EnsureIcon();
@@ -314,10 +278,7 @@ public sealed partial class SoftwareUpdaterViewModel : ObservableObject, IActiva
         var ct = _cts.Token;
         IsUpdating = true;
         ActivityMessage = null;
-        _hasRun = true;
         LogLines.Clear();
-        OutputPrograms = targets;
-        OutputProgram = targets[0];
         int ok = 0;
         TotalCount = targets.Count; DoneCount = 0; OverallProgress = 0;
         int parallel = Math.Min(ParallelUpdates, targets.Count);
@@ -325,9 +286,6 @@ public sealed partial class SoftwareUpdaterViewModel : ObservableObject, IActiva
         var output = new Dictionary<UpgradeItemViewModel, List<string>>();
         foreach (var t in targets)
         {
-            t.OutputLines.Clear();
-            t.Terminal = null;
-            t.RunCommand = WingetService.PreviewUpgradeCommand(t.Package, includeUnknown);
             t.AttemptDate = null;
             t.Outcome = SoftwareUpdateOutcome.Waiting;
             t.Status = "Waiting…"; t.IsUpdating = false; t.LastResultNote = "";
@@ -358,8 +316,7 @@ public sealed partial class SoftwareUpdaterViewModel : ObservableObject, IActiva
                 if (!neverStarted && !outcomeKnown)
                 {
                     outcome = SoftwareUpdateOutcome.Interrupted;
-                    message = !cancelled && !string.IsNullOrWhiteSpace(msg) ? msg
-                    : "The installer result could not be confirmed. Check for updates again before retrying.";
+                    message = "The installer result could not be confirmed. Check for updates again before retrying.";
                 }
                 else if (neverStarted && cancelled) message = "Cancelled before this queued update started.";
                 entry.Outcome = outcome;
@@ -402,15 +359,8 @@ public sealed partial class SoftwareUpdaterViewModel : ObservableObject, IActiva
                         var clean = line.Trim();
                         if (clean.All(c => c is '-' or '\\' or '|' or '/' or ' ' or '█' or '▒')) return;
                         lock (output[t]) { output[t].Add(clean); if (output[t].Count > 200) output[t].RemoveAt(0); }
-                        ui.BeginInvoke(() =>
-                        {
-                            LogLines.Add($"[{t.Name}] {clean}");
-                            if (LogLines.Count > 600) LogLines.RemoveAt(0);
-                            t.OutputLines.Add(clean);
-                            if (t.OutputLines.Count > 200) t.OutputLines.RemoveAt(0);
-                        });
-                    }, includeUnknown: includeUnknown, onTerminal: terminal =>
-                        ui.BeginInvoke(() => t.Terminal = terminal));
+                        ui.BeginInvoke(() => { LogLines.Add($"[{t.Name}] {clean}"); if (LogLines.Count > 600) LogLines.RemoveAt(0); });
+                    }, includeUnknown: includeUnknown);
                     bool success = result.Ok;
                     string msg = result.Message;
                     await ui.InvokeAsync(() =>

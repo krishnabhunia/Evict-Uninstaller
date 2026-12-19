@@ -38,7 +38,7 @@ public sealed class VersionHistoryWindow : Window
         App.UiState.ApplyToDialog(this);
 
         var footer = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 14, 0, 0) };
-        var cancel = new Button { Content = "Cancel", MinWidth = 85, Margin = new Thickness(10, 0, 0, 0), IsCancel = true };
+        var cancel = new Button { Content = "Cancel", MinWidth = 85, Margin = new Thickness(10, 0, 0, 0) };
         cancel.SetResourceReference(StyleProperty, "Button.Secondary");
         _details.SetResourceReference(StyleProperty, "Button.Secondary");
         _choose.SetResourceReference(StyleProperty, "Button.Primary");
@@ -73,7 +73,7 @@ public sealed class VersionHistoryWindow : Window
         heading.Children.Add(title);
         var subtitle = new TextBlock
         {
-            Text = $"Evict {_updater.CurrentVersionLabel} is installed. Choose a release to review before downloading.",
+            Text = $"Installed: Evict {_updater.CurrentVersionLabel}. Updates are manual; you choose the release before any download.",
             Margin = new Thickness(0, 5, 0, 12)
         };
         subtitle.SetResourceReference(StyleProperty, "Text.Subtitle");

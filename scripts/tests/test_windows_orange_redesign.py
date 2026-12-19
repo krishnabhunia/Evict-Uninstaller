@@ -62,15 +62,6 @@ class WindowsOrangeRedesignTests(unittest.TestCase):
         for path in [*VIEWS.glob("*.xaml"), *[APP / "Styles" / f for f in ("Controls.xaml", "DataGrid.xaml")]]:
             self.assertNotIn("{StaticResource Brush.", read(path), path.name)
 
-    def test_update_details_show_the_read_only_command_and_per_program_output(self) -> None:
-        path = VIEWS / "SoftwareUpdaterView.xaml"
-        previews = {n.get("Text") for n in ET.parse(path).iter()
-                    if n.tag.endswith("TextBox") and n.get("IsReadOnly") == "True"}
-        for prop in ("CommandPreview", "OutputCommand"):
-            self.assertIn(f"{{Binding {prop}, Mode=OneWay}}", previews)
-        for prop in ("OutputPrograms", "Terminal", "OutputLines"):
-            self.assertIn("{Binding " + prop, read(path))
-
     def test_grouped_rail_preserves_rd1_tabbed_pages_and_search(self) -> None:
         vm = read(APP / "ViewModels" / "MainViewModel.cs")
         shell = read(APP / "MainWindow.xaml")

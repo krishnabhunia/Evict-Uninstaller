@@ -131,6 +131,19 @@
     </Style>
 
     <!-- Secondary text inside cells -->
+    <!-- Apps window (Programs, Store apps): a 34 px header and 44 px rows so more programs fit; fonts are unchanged. -->
+    <Style x:Key="DataGrid.ColumnHeader.Compact" TargetType="DataGridColumnHeader" BasedOn="{StaticResource DataGrid.ColumnHeader}">
+        <Setter Property="Padding" Value="12,7" />
+    </Style>
+    <Style x:Key="DataGrid.Row.Compact" TargetType="DataGridRow" BasedOn="{StaticResource DataGrid.Row}">
+        <Setter Property="MinHeight" Value="44" />
+    </Style>
+    <Style x:Key="DataGrid.Compact" TargetType="DataGrid" BasedOn="{StaticResource DataGrid.Flat}">
+        <Setter Property="ColumnHeaderStyle" Value="{StaticResource DataGrid.ColumnHeader.Compact}" />
+        <Setter Property="RowStyle" Value="{StaticResource DataGrid.Row.Compact}" />
+        <Setter Property="ColumnHeaderHeight" Value="34" />
+    </Style>
+
     <Style x:Key="Cell.Secondary" TargetType="TextBlock">
         <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Secondary}" />
         <Setter Property="FontSize" Value="12.5" />

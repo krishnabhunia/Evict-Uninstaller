@@ -28,59 +28,13 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <!-- ═══ Toolbar: search, refresh, details, Easy Uninstall (RD1) ═══ -->
-        <DockPanel Grid.Row="0">
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                <Button Style="{StaticResource Button.Secondary}" Command="{Binding RefreshCommand}" ToolTip="Reload the program list" Padding="10,7">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="&#xE72C;" Style="{StaticResource Icon}" FontSize="14" />
-                        <TextBlock Text="Refresh" Margin="7,0,0,0" />
-                    </StackPanel>
-                </Button>
-                <ToggleButton Style="{StaticResource Button.Chip}" IsChecked="{Binding ShowDetails}" Margin="8,0,0,0" MinHeight="34" ToolTip="Show / hide the details panel">
-                    <TextBlock Text="&#xE8A0;" Style="{StaticResource Icon}" FontSize="14" Foreground="{Binding RelativeSource={RelativeSource AncestorType=ToggleButton}, Path=Foreground}" />
-                </ToggleButton>
-                <ToggleButton Style="{StaticResource Button.Chip}" Margin="8,0,0,0" MinHeight="34" ToolTip="Easy Uninstall widget: drag a target onto any program window"
-                              IsChecked="{Binding DataContext.IsWidgetVisible, RelativeSource={RelativeSource AncestorType=Window}, Mode=OneWay}"
-                              Command="{Binding DataContext.ToggleWidgetCommand, RelativeSource={RelativeSource AncestorType=Window}}">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="&#xE81D;" Style="{StaticResource Icon}" FontSize="14" Foreground="{Binding RelativeSource={RelativeSource AncestorType=ToggleButton}, Path=Foreground}" />
-                        <TextBlock Text="Easy Uninstall" Margin="6,0,0,0" />
-                    </StackPanel>
-                </ToggleButton>
-            </StackPanel>
-            <TextBox Style="{StaticResource TextBox.Search}" Width="300" HorizontalAlignment="Left" Tag="Search name, publisher, version…"
-                     Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=150}" AutomationProperties.Name="Search programs" />
-        </DockPanel>
-
-        <!-- Live counts retained from the approved coral redesign. -->
-        <UniformGrid Grid.Row="1" Columns="4" Margin="0,14,0,0">
-            <Border Style="{StaticResource Card}" Margin="0,0,10,0" Padding="14,10">
-                <StackPanel><TextBlock Text="INSTALLED PROGRAMS" Style="{StaticResource Text.Label}" />
-                    <TextBlock Text="{Binding CountAll}" FontSize="23" FontWeight="Bold" Margin="0,3,0,0" /></StackPanel>
-            </Border>
-            <Border Style="{StaticResource Card}" Margin="0,0,10,0" Padding="14,10">
-                <StackPanel><TextBlock Text="RECENTLY INSTALLED" Style="{StaticResource Text.Label}" />
-                    <TextBlock Text="{Binding CountRecent}" FontSize="23" FontWeight="Bold" Margin="0,3,0,0" /></StackPanel>
-            </Border>
-            <Border Style="{StaticResource Card}" Margin="0,0,10,0" Padding="14,10">
-                <StackPanel><TextBlock Text="LARGE PROGRAMS" Style="{StaticResource Text.Label}" />
-                    <TextBlock Text="{Binding CountLarge}" FontSize="23" FontWeight="Bold" Margin="0,3,0,0" /></StackPanel>
-            </Border>
-            <Border Style="{StaticResource Card}" Padding="14,10">
-                <StackPanel><TextBlock Text="UNINSTALL ISSUES" Style="{StaticResource Text.Label}" />
-                    <TextBlock Text="{Binding CountBroken}" FontSize="23" FontWeight="Bold" Margin="0,3,0,0" /></StackPanel>
-            </Border>
-        </UniformGrid>
-
+        <!-- Search, Refresh, the details switch and Easy Uninstall sit beside the page tabs: Views/HeaderToolbars.xaml. -->
         <!-- ═══ Filter chips (were tabs) ═══ -->
-        <StackPanel Grid.Row="2" Margin="0,12,0,0">
+        <StackPanel Grid.Row="0" Margin="0,4,0,0">
             <WrapPanel>
                 <RadioButton Style="{StaticResource Button.Chip}" GroupName="ProgTabs" Margin="0,0,6,6" IsChecked="{Binding SelectedTab, Converter={StaticResource EqualsToBool}, ConverterParameter=All, Mode=TwoWay}">
                     <StackPanel Orientation="Horizontal"><TextBlock Text="All" /><TextBlock Text="{Binding CountAll}" Margin="6,0,0,0" /></StackPanel>
@@ -105,7 +59,7 @@
         </StackPanel>
 
         <!-- ═══ Busy strip ═══ -->
-        <Grid Grid.Row="3" Margin="0,8,0,0" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}">
+        <Grid Grid.Row="1" Margin="0,8,0,0" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="220" />
@@ -115,7 +69,7 @@
         </Grid>
 
         <!-- ═══ List + details ═══ -->
-        <Grid Grid.Row="4" Margin="0,10,0,0">
+        <Grid Grid.Row="2" Margin="0,8,0,0">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
@@ -123,7 +77,8 @@
 
             <Border Style="{StaticResource Card}" Padding="0">
                 <Grid>
-                    <DataGrid x:Name="Grid" Style="{StaticResource DataGrid.Flat}" ItemsSource="{Binding ProgramsView}" SelectedItem="{Binding SelectedItem, Mode=TwoWay}"
+                    <DataGrid x:Name="Grid" Style="{StaticResource DataGrid.Compact}" ItemsSource="{Binding ProgramsView}" SelectedItem="{Binding SelectedItem, Mode=TwoWay}"
+                              SelectionChanged="OnSelectionChanged"
                               ContextMenu="{StaticResource RowMenu}" MouseDoubleClick="OnRowDoubleClick" LoadingRow="OnLoadingRow">
                         <DataGrid.Columns>
                             <DataGridTemplateColumn Width="44" CanUserResize="False" CanUserSort="False">
@@ -233,7 +188,8 @@
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTemplateColumn Width="104" CanUserResize="False" CanUserSort="False">
+                            <!-- 124 px: the whole word "Uninstall" with its padding (104 px cut the last letter). -->
+                            <DataGridTemplateColumn Width="124" MinWidth="124" CanUserResize="False" CanUserSort="False">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate DataType="{x:Type vm:ProgramItemViewModel}">
                                         <Button Style="{StaticResource Button.DangerText}" Content="Uninstall" HorizontalAlignment="Right" Margin="0,0,8,0"
@@ -256,15 +212,22 @@
             </Border>
 
             <!-- ═══ Details pane ═══ -->
-            <Border Grid.Column="1" Style="{StaticResource Card}" Width="370" Margin="14,0,0,0" Padding="0"
-                    Visibility="{Binding ShowDetails, Converter={StaticResource BoolToVis}}">
-                <Grid>
-                    <TextBlock Text="Select a program to see its details" Style="{StaticResource Text.Caption}" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" Margin="24"
-                               Visibility="{Binding SelectedItem, Converter={StaticResource InvBoolToVis}}" />
-                    <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding SelectedItem, Converter={StaticResource BoolToVis}}">
-                        <StackPanel DataContext="{Binding SelectedItem}" Margin="18,18,18,18">
-                            <StackPanel Orientation="Horizontal">
-                                <Grid Width="44" Height="44" Margin="0,0,12,0">
+            <!-- Shown only after a program is clicked, so the list has the full width until then.
+                 The buttons stay at the bottom of the panel; the details above them scroll. -->
+            <Border Grid.Column="1" Style="{StaticResource Card}" Width="340" Margin="14,0,0,0" Padding="0"
+                    Visibility="{Binding IsDetailsVisible, Converter={StaticResource BoolToVis}}">
+                <Grid DataContext="{Binding SelectedItem}">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel Margin="18,18,18,14">
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Style="{StaticResource Button.Ghost}" Content="&#xE8BB;" FontFamily="{StaticResource Font.Icons}" FontSize="10" Padding="8,6" VerticalAlignment="Top"
+                                        Command="{Binding DataContext.CloseDetailsCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                        ToolTip="Close details" AutomationProperties.Name="Close details" />
+                                <Grid DockPanel.Dock="Left" Width="44" Height="44" Margin="0,0,12,0">
                                     <Border CornerRadius="10" Background="{DynamicResource Brush.Accent.Subtle}">
                                         <TextBlock Text="{Binding Initial}" FontWeight="Bold" FontSize="18" Foreground="{DynamicResource Brush.Accent.Text}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                     </Border>
@@ -280,11 +243,11 @@
                                         </Image.Style>
                                     </Image>
                                 </Grid>
-                                <StackPanel VerticalAlignment="Center" Width="270">
+                                <StackPanel VerticalAlignment="Center">
                                     <TextBlock Text="{Binding Name}" Style="{StaticResource Text.Section}" TextWrapping="Wrap" />
-                                    <TextBlock Text="{Binding Publisher}" Style="{StaticResource Text.Caption}" Margin="0,2,0,0" />
+                                    <TextBlock Text="{Binding Publisher}" Style="{StaticResource Text.Caption}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis" />
                                 </StackPanel>
-                            </StackPanel>
+                            </DockPanel>
 
                             <Border Background="{DynamicResource Brush.Warning.Subtle}" CornerRadius="6" Padding="10,8" Margin="0,14,0,0" Visibility="{Binding IsBroken, Converter={StaticResource BoolToVis}}">
                                 <TextBlock Text="Broken entry – the install folder and uninstaller are gone. Use 'Remove entry' or 'Force Uninstall'." Style="{StaticResource Text.Caption}" Foreground="{DynamicResource Brush.Text.Primary}" />
@@ -346,7 +309,10 @@
                                                Text="Runs the program's own uninstaller, then looks for leftover files, folders and registry keys. You choose what to remove; files go to the Recycle Bin and a restore point can be made first (Settings → Uninstalling)." />
                                 </StackPanel>
                             </Border>
-                            <Border Style="{StaticResource Divider}" Margin="0,16,0,14" />
+                        </StackPanel>
+                    </ScrollViewer>
+                    <StackPanel Grid.Row="1" Margin="18,0,18,18">
+                            <Border Style="{StaticResource Divider}" Margin="0,0,0,14" />
                             <Button Style="{StaticResource Button.Danger}" HorizontalAlignment="Stretch" Command="{Binding DataContext.UninstallOneCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="&#xE74D;" Style="{StaticResource Icon}" FontSize="14" />
@@ -358,14 +324,13 @@
                             <Button Style="{StaticResource Button.Ghost}" HorizontalAlignment="Stretch" Margin="0,4,0,0" Content="Remove entry from list only"
                                     Command="{Binding DataContext.RemoveEntryCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
                                     Visibility="{Binding IsBroken, Converter={StaticResource BoolToVis}}" />
-                        </StackPanel>
-                    </ScrollViewer>
+                    </StackPanel>
                 </Grid>
             </Border>
         </Grid>
 
         <!-- ═══ Footer: count, or the RD1 selection tray when programs are ticked ═══ -->
-        <Grid Grid.Row="5" Margin="0,12,0,0">
+        <Grid Grid.Row="3" Margin="0,8,0,0">
             <TextBlock Text="{Binding SummaryText}" Style="{StaticResource Text.Caption}" VerticalAlignment="Center" Margin="2,6"
                        Visibility="{Binding SelectedCount, Converter={StaticResource InvBoolToVis}}" />
             <Border Background="{DynamicResource Brush.Tray.Background}" CornerRadius="14" Padding="18,10" Visibility="{Binding SelectedCount, Converter={StaticResource BoolToVis}}">

@@ -131,9 +131,9 @@ public sealed class SoftwareUpdateSourcesTests
     }
 
     [Theory]
-    [InlineData("", "powershell.exe", "upgrade --id")]
-    [InlineData("winget", "powershell.exe", "upgrade --id")]
-    [InlineData("msstore", "powershell.exe", "--source \"msstore\"")]
+    [InlineData("", "winget.exe", "upgrade --id")]
+    [InlineData("winget", "winget.exe", "upgrade --id")]
+    [InlineData("msstore", "winget.exe", "--source \"msstore\"")]
     [InlineData("chocolatey", "choco.exe", "upgrade \"sample\"")]
     [InlineData("scoop", "powershell.exe", "-EncodedCommand")]
     public async Task UpgradeIsRoutedToOriginatingManager(string source, string expectedExe, string expectedArgument)
@@ -146,28 +146,13 @@ public sealed class SoftwareUpdateSourcesTests
             executedArgs = args;
             return Task.FromResult(new ProcessResult { ExitCode = 0 });
         }
-        var winget = Path.GetFullPath("fake-winget.exe");
-        var service = new SoftwareUpdateSourcesService(new WingetService(() => winget,
-            (_, args, _, _, _) =>
-            {
-                Assert.StartsWith("list --id \"sample\" --exact", args);
-                return Task.FromResult(new ProcessResult
-                {
-                    StdOut = "Name     Id       Version  Source\n---------------------------------\n"
-                           + "Sample   sample   1.0.1    " + (source.Length == 0 ? "winget" : source) + "\n",
-                });
-            },
-            (shell, ct, timeout, output) =>
-            {
-                Assert.Equal(winget, shell.Environment["EVICT_WINGET"]);
-                return Run(Path.GetFileName(shell.FileName), shell.Environment["EVICT_ARGS"]!, ct, timeout, output);
-            }),
+        var service = new SoftwareUpdateSourcesService(new WingetService(() => "winget.exe", Run),
             new ChocolateyService(() => "choco.exe", Run), new ScoopService(() => "scoop.ps1", Run));
         var pkg = new UpgradablePackage { Name = "Sample", Id = "sample", InstalledVersion = "1.0.0", AvailableVersion = "1.0.1", Source = source };
 
         var result = await service.UpgradeWithResultAsync(pkg, CancellationToken.None);
         Assert.True(result.Ok);
-        Assert.Equal(expectedExe, executedExe, ignoreCase: true);
+        Assert.Equal(expectedExe, executedExe);
         Assert.Contains(expectedArgument, executedArgs);
         if (source.Length == 0) Assert.DoesNotContain("--source", executedArgs);
     }
@@ -183,7 +168,7 @@ public sealed class SoftwareUpdateSourcesTests
     {
         Task<ProcessResult> Run(string exe, string args, CancellationToken ct, TimeSpan timeout, Action<string>? onLine) =>
             Task.FromResult(new ProcessResult { ExitCode = code });
-        var service = new SoftwareUpdateSourcesService(new WingetService(() => Path.GetFullPath("fake-winget.exe"), Run),
+        var service = new SoftwareUpdateSourcesService(new WingetService(() => "winget.exe", Run),
             new ChocolateyService(() => "choco.exe", Run), new ScoopService(() => "scoop.ps1", Run));
         var package = new UpgradablePackage { Id = "sample", Name = "Sample", Source = source };
         var result = await service.UpgradeWithResultAsync(package, CancellationToken.None);

@@ -270,7 +270,7 @@ public sealed class SoftwareUpdateHistoryTests : IDisposable
     [InlineData(0, "Restart your PC to finish installation.")]
     public async Task RestartToFinishIsASuccessThatSaysSo(int exitCode, string output)
     {
-        var service = new WingetService(() => Path.GetFullPath("fake-winget.exe"), (_, _, _, _, _) =>
+        var service = new WingetService(() => "fake-winget.exe", (_, _, _, _, _) =>
             Task.FromResult(new ProcessResult { ExitCode = exitCode, StdOut = output }));
 
         var (ok, message) = await service.UpgradeAsync(Pkg, CancellationToken.None);
@@ -282,14 +282,8 @@ public sealed class SoftwareUpdateHistoryTests : IDisposable
     [Fact]
     public async Task PlainSuccessIsNotARestart()
     {
-        var service = new WingetService(() => Path.GetFullPath("fake-winget.exe"),
-            (_, _, _, _, _) => Task.FromResult(new ProcessResult
-            {
-                StdOut = "Name        Id                    Version  Source\n"
-                       + "-----------------------------------------------\n"
-                       + "PowerToys   Microsoft.PowerToys   0.95.0   winget\n",
-            }),
-            (_, _, _, _) => Task.FromResult(new ProcessResult { StdOut = "Successfully installed" }));
+        var service = new WingetService(() => "fake-winget.exe", (_, _, _, _, _) =>
+            Task.FromResult(new ProcessResult { ExitCode = 0, StdOut = "Successfully installed" }));
         var (ok, message) = await service.UpgradeAsync(Pkg, CancellationToken.None);
         Assert.True(ok);
         Assert.False(WingetService.IsRestartToFinish(message));

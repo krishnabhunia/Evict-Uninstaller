@@ -477,61 +477,20 @@
                     </DockPanel>
                 </Grid>
             </DockPanel>
-            <Border Grid.Row="1" Background="{DynamicResource Brush.Card.Background}" BorderBrush="{DynamicResource Brush.Control.Border}"
-                    BorderThickness="1" Padding="16" Width="410" HorizontalAlignment="Right" CornerRadius="8"
-                    Visibility="{Binding IsOutputOpen, Converter={StaticResource BoolToVis}}">
+            <Border Grid.Row="1" Background="{DynamicResource Brush.Card.Background}" BorderBrush="{DynamicResource Brush.Card.Border}" BorderThickness="1" Padding="16"
+                    Width="396" HorizontalAlignment="Right" CornerRadius="8" Visibility="{Binding IsOutputOpen, Converter={StaticResource BoolToVis}}">
                 <DockPanel>
                     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
                         <Button DockPanel.Dock="Right" Style="{StaticResource Updates.Quiet}" Content="&#xE711;" FontFamily="{StaticResource Font.Icons}"
                                 Command="{Binding ToggleOutputCommand}" AutomationProperties.Name="Close output"/>
                         <controls:ThemePicker Compact="True" DockPanel.Dock="Right" Margin="0,0,6,0"/>
-                        <TextBlock Style="{StaticResource Text.Section}" Text="Update output" VerticalAlignment="Center"/>
+                        <TextBlock Style="{StaticResource Text.Section}" Text="Update manager output" VerticalAlignment="Center"/>
                     </DockPanel>
-                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,6,0">
-                        <StackPanel>
-                            <TextBlock Text="{Binding OutputCaption}" Style="{StaticResource Updates.SearchLabel}"/>
-                            <ComboBox ItemsSource="{Binding OutputPrograms}" SelectedItem="{Binding OutputProgram, Mode=TwoWay}"
-                                      DisplayMemberPath="OutputLabel" AutomationProperties.Name="Program output"
-                                      Visibility="{Binding OutputPrograms.Count, Converter={StaticResource BoolToVis}}"/>
-                            <TextBlock Text="Select a program to preview its update." Style="{StaticResource Text.Caption}"
-                                       Visibility="{Binding OutputPrograms.Count, Converter={StaticResource InvBoolToVis}}"/>
-                            <StackPanel DataContext="{Binding OutputProgram}" Visibility="{Binding Converter={StaticResource BoolToVis}}">
-                                <TextBlock Margin="0,9,0,4" Style="{StaticResource Text.Caption}" TextWrapping="Wrap">
-                                    <Run Text="{Binding Id, Mode=OneWay}"/>  ·  <Run Text="{Binding Installed, Mode=OneWay}"/> → <Run Text="{Binding Available, Mode=OneWay}" Foreground="{DynamicResource Brush.Success}"/>
-                                </TextBlock>
-                                <StackPanel Visibility="{Binding OutputCommand, Converter={StaticResource BoolToVis}}">
-                                    <StackPanel Orientation="Horizontal" Margin="0,12,0,6">
-                                        <TextBlock Text="&#xE756;" Style="{StaticResource Icon}" FontSize="15" Margin="0,0,8,0"/>
-                                        <TextBlock Text="{Binding Terminal, TargetNullValue=PowerShell}" FontWeight="SemiBold"/>
-                                    </StackPanel>
-                                    <TextBox Style="{StaticResource TextBox.Log}" Text="{Binding OutputCommand, Mode=OneWay}"
-                                             IsReadOnly="True" TextWrapping="Wrap" AutomationProperties.Name="WinGet command"/>
-                                    <TextBlock Text="Evict uses Command Prompt only if PowerShell cannot start WinGet."
-                                               Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="0,6,0,4"/>
-                                </StackPanel>
-                                <TextBlock Text="{Binding StatusLabel}" Style="{StaticResource Updates.Status}" Margin="0,12,0,2"
-                                           FontWeight="SemiBold" AutomationProperties.LiveSetting="Polite"/>
-                                <TextBlock Text="{Binding Status}" Style="{StaticResource Text.Body}" TextWrapping="Wrap"/>
-                                <ListBox Style="{StaticResource ListBox.Flat}" ItemsSource="{Binding OutputLines}" FontFamily="{StaticResource Font.Mono}"
-                                         Visibility="{Binding OutputLines.Count, Converter={StaticResource BoolToVis}}" Margin="0,8,0,0" MaxHeight="244"
-                                         FontSize="11.5" Background="{DynamicResource Brush.Code.Background}" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                                         AutomationProperties.Name="Program activity">
-                                    <ListBox.ItemTemplate>
-                                        <DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap"/></DataTemplate>
-                                    </ListBox.ItemTemplate>
-                                </ListBox>
-                            </StackPanel>
-                            <TextBlock Text="{Binding StatusText}" TextWrapping="Wrap" Style="{StaticResource Text.Caption}" Margin="0,14,0,6"/>
-                            <TextBlock Text="{Binding AutoExclusionNote}" TextWrapping="Wrap" Style="{StaticResource Text.Caption}"
-                                       Visibility="{Binding AutoExclusionNote, Converter={StaticResource BoolToVis}}" Margin="0,0,0,8"/>
-                            <Expander Header="All program output" IsExpanded="False" Style="{StaticResource Expander.Group}"
-                                      Visibility="{Binding LogLines.Count, Converter={StaticResource BoolToVis}}">
-                                <ListBox Style="{StaticResource ListBox.Flat}" MaxHeight="220" ItemsSource="{Binding LogLines}"
-                                         FontFamily="{StaticResource Font.Mono}" FontSize="11.5" Background="{DynamicResource Brush.Code.Background}"
-                                         ScrollViewer.HorizontalScrollBarVisibility="Auto" AutomationProperties.Name="All program output"/>
-                            </Expander>
-                        </StackPanel>
-                    </ScrollViewer>
+                    <TextBlock DockPanel.Dock="Top" Text="{Binding StatusText}" TextWrapping="Wrap" Style="{StaticResource Text.Caption}" Margin="0,0,0,8"/>
+                    <TextBlock DockPanel.Dock="Top" Text="{Binding AutoExclusionNote}" TextWrapping="Wrap" Style="{StaticResource Text.Caption}"
+                               Visibility="{Binding AutoExclusionNote, Converter={StaticResource BoolToVis}}" Margin="0,0,0,8"/>
+                    <ListBox Style="{StaticResource ListBox.Flat}" ItemsSource="{Binding LogLines}" FontFamily="{StaticResource Font.Mono}" FontSize="11.5"
+                             Background="{DynamicResource Brush.Code.Background}" ScrollViewer.HorizontalScrollBarVisibility="Auto" AutomationProperties.Name="Update output"/>
                 </DockPanel>
             </Border>
             <Border x:Name="Details" DataContext="{x:Null}" Grid.Row="1" Visibility="Collapsed" HorizontalAlignment="Right" Width="358" Padding="16" Style="{StaticResource Card}">
@@ -553,13 +512,6 @@
                         <Button Content="{Binding LastResultNote}" Style="{StaticResource Button.Link}" Margin="0,6,0,0" HorizontalAlignment="Left"
                                 Command="{Binding DataContext.OpenHistoryEntryCommand, ElementName=Workspace}" CommandParameter="{Binding}"
                                 Visibility="{Binding HasLastResultNote, Converter={StaticResource BoolToVis}}"/>
-                        <StackPanel Visibility="{Binding CommandPreview, Converter={StaticResource BoolToVis}}" Margin="0,12,0,0">
-                            <TextBlock Text="WinGet command" Style="{StaticResource Updates.SearchLabel}"/>
-                            <TextBox Style="{StaticResource TextBox.Log}" Text="{Binding CommandPreview, Mode=OneWay}" IsReadOnly="True"
-                                     TextWrapping="Wrap" AutomationProperties.Name="WinGet command preview"/>
-                            <TextBlock Text="PowerShell first. Command Prompt is a backup if WinGet cannot start." Style="{StaticResource Text.Caption}"
-                                       TextWrapping="Wrap" Margin="0,6,0,0"/>
-                        </StackPanel>
                         <WrapPanel Margin="0,20,0,0">
                             <CheckBox Content="Selected" Margin="0,0,14,0" VerticalAlignment="Center" IsChecked="{Binding IsSelected, Mode=TwoWay}" IsEnabled="{Binding DataContext.CanEditSelection, ElementName=Workspace}"/>
                             <Button Content="Exclude" Style="{StaticResource Updates.Action}" Command="{Binding DataContext.ExcludeItemCommand, ElementName=Workspace}" CommandParameter="{Binding}"/>

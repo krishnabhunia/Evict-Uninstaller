@@ -203,8 +203,21 @@
             </Grid.RowDefinitions>
 
             <!-- Page header: title + subtitle; "Update to vX" top-right, only when an update exists. -->
-            <DockPanel Grid.Row="0" Margin="28,16,150,12" MinHeight="48"
+            <DockPanel Grid.Row="0"
                        Visibility="{Binding CurrentKey, Converter={StaticResource NotEqualsToVis}, ConverterParameter=SoftwareUpdater}">
+                <DockPanel.Style>
+                    <Style TargetType="DockPanel">
+                        <Setter Property="Margin" Value="28,16,150,12" />
+                        <Setter Property="MinHeight" Value="48" />
+                        <Style.Triggers>
+                            <!-- Apps pages: title and subtitle on one line. -->
+                            <DataTrigger Binding="{Binding IsCompactHeader}" Value="True">
+                                <Setter Property="Margin" Value="28,12,150,6" />
+                                <Setter Property="MinHeight" Value="36" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </DockPanel.Style>
                 <Button DockPanel.Dock="Right" Command="{Binding OpenUpdatesCommand}" Style="{StaticResource Button.Update}"
                         Visibility="{Binding HasAvailableUpdate, Converter={StaticResource BoolToVis}}" ToolTip="{Binding UpdateBannerText}"
                         VerticalAlignment="Top" WindowChrome.IsHitTestVisibleInChrome="True" AutomationProperties.Name="{Binding AvailableUpdateButtonText}">
@@ -213,15 +226,30 @@
                         <TextBlock Text="{Binding AvailableUpdateButtonText}" Margin="6,0,0,0" />
                     </StackPanel>
                 </Button>
-                <StackPanel VerticalAlignment="Center">
-                    <TextBlock Text="{Binding CurrentTitle}" FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource Brush.Text.Primary}" TextTrimming="CharacterEllipsis" />
-                    <TextBlock Text="{Binding CurrentSubtitle}" FontSize="13" Margin="0,2,0,0" Foreground="{DynamicResource Brush.Text.Secondary}" TextTrimming="CharacterEllipsis" />
-                </StackPanel>
+                <Grid VerticalAlignment="Center">
+                    <StackPanel Visibility="{Binding IsCompactHeader, Converter={StaticResource InvBoolToVis}}">
+                        <TextBlock Text="{Binding CurrentTitle}" FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource Brush.Text.Primary}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding CurrentSubtitle}" FontSize="13" Margin="0,2,0,0" Foreground="{DynamicResource Brush.Text.Secondary}" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                    <DockPanel Visibility="{Binding IsCompactHeader, Converter={StaticResource BoolToVis}}">
+                        <TextBlock DockPanel.Dock="Left" Text="{Binding CurrentTitle}" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource Brush.Text.Primary}" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding CurrentSubtitle}" FontSize="13" Margin="12,3,0,0" VerticalAlignment="Center" Foreground="{DynamicResource Brush.Text.Secondary}" TextTrimming="CharacterEllipsis" />
+                    </DockPanel>
+                </Grid>
             </DockPanel>
 
             <!-- Tabs for menu entries with more than one page (Apps, Clean). -->
             <Border Grid.Row="1" BorderBrush="{DynamicResource Brush.Divider}" BorderThickness="0,0,0,1" Margin="28,0,28,6"
                     Visibility="{Binding HasTabs, Converter={StaticResource BoolToVis}}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                <!-- Apps pages: search and buttons on the tab line. In a narrow window the strip is cut on its left, never the tabs. -->
+                <ContentControl Grid.Column="1" Content="{Binding CurrentPage}" ContentTemplateSelector="{StaticResource HeaderToolbars}"
+                                Visibility="{Binding IsCompactHeader, Converter={StaticResource BoolToVis}}"
+                                HorizontalAlignment="Right" VerticalAlignment="Center" Margin="12,0,0,6" Focusable="False" IsTabStop="False" />
                 <ItemsControl ItemsSource="{Binding CurrentTabs}" Margin="-12,0,0,0">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
@@ -241,6 +269,7 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
+                </Grid>
             </Border>
 
             <!-- Generic notice (background results when no tray icon is shown) -->

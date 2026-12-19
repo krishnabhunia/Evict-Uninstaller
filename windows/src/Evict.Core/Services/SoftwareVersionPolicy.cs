@@ -21,7 +21,7 @@ public static class SoftwareVersionPolicy
         return latest.CompareTo(current) > 0;
     }
 
-    internal static bool TryParseThree(string? value, out (long Major, long Minor, long Patch) parts)
+    private static bool TryParseThree(string? value, out (long Major, long Minor, long Patch) parts)
     {
         parts = default;
         if (string.IsNullOrWhiteSpace(value)) return false;
