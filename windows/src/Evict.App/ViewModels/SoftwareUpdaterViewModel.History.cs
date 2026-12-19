@@ -70,6 +70,7 @@ public sealed partial class SoftwareUpdaterViewModel
     /// <summary>All · Updated · Failed · Cancelled.</summary>
     [ObservableProperty] private string _historyFilter = "All";
     [ObservableProperty] private string _historySearch = "";
+    [ObservableProperty] private string? _retryMessage;
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSelectedHistoryItem))]
     [NotifyPropertyChangedFor(nameof(CanRetrySelected))]
@@ -121,8 +122,10 @@ public sealed partial class SoftwareUpdaterViewModel
     partial void OnRecentSummaryChanged(string? value) => OnPropertyChanged(nameof(HasRecentSummary));
     partial void OnHistoryFilterChanged(string value) => RebuildHistory();
     partial void OnHistorySearchChanged(string value) => RebuildHistory();
+    partial void OnSelectedHistoryItemChanged(UpdateHistoryItemViewModel? value) => RetryMessage = null;
     partial void OnSelectedTabChanged(string value)
     {
+        RetryMessage = null;
         IsOutputOpen = false;
         if (value == "History")
         {
@@ -214,25 +217,33 @@ public sealed partial class SoftwareUpdaterViewModel
             return;
         }
         if (SelectedHistoryItem is not { CanRetry: true } row || IsBusy || IsUpdating) return;
+        RetryMessage = null;
         var entry = row.Entry;
         // Recheck the source and installed version, and honour exclusions changed since this attempt.
         await CheckAsync();
-        if (Error != null || IsBusy || IsUpdating) return;
+        if (Error != null || IsBusy || IsUpdating)
+        {
+            RetryMessage = Error;
+            return;
+        }
         var source = entry.Source ?? "winget";
         var target = Items.FirstOrDefault(i => string.Equals(i.Id, entry.PackageId, StringComparison.OrdinalIgnoreCase)
             && string.Equals(i.Source, source, StringComparison.OrdinalIgnoreCase));
-        SelectedHistoryItem = null;
-        ClearFilters();
-        SelectedTab = "Updates";
+        // Stay on History when the package cannot be retried. Clearing the previous
+        // filters here would make unrelated hidden checkmarks actionable.
         if (target is null)
         {
             StatusText = Exclusions.Any(e => e.Matches(entry.PackageId, source))
                 ? "To retry, open Excluded and choose Restore selected."
                 : "No eligible update was found for this package and source. It may already be current, unavailable or excluded.";
+            RetryMessage = StatusText;
             return;
         }
         SelectNone();
+        ClearFilters();
         target.IsSelected = true;
+        SelectedHistoryItem = null;
+        SelectedTab = "Updates";
         StatusText = $"Latest update found for {target.Name}. Review it and choose Update 1 program.";
     }
 
