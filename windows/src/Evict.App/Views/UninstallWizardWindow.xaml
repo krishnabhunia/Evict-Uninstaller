@@ -5,6 +5,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:vm="clr-namespace:Evict.App.ViewModels"
         xmlns:views="clr-namespace:Evict.App.Views"
+        xmlns:controls="clr-namespace:Evict.App.Controls"
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance Type=vm:UninstallWizardViewModel}"
         Style="{StaticResource Window.Dialog}"
@@ -40,9 +41,10 @@
 
         <!-- Header: close, step bar, title -->
         <StackPanel Grid.Row="0" Margin="0,0,0,14">
-            <DockPanel Height="30">
+            <DockPanel MinHeight="32">
                 <Button DockPanel.Dock="Right" Style="{StaticResource Button.Ghost}" Content="&#xE8BB;" FontFamily="{StaticResource Font.Icons}" FontSize="11" Padding="8,4" MinHeight="28"
                         Click="OnCloseClick" ToolTip="Close" WindowChrome.IsHitTestVisibleInChrome="True" AutomationProperties.Name="Close" />
+                <controls:ThemePicker Compact="True" DockPanel.Dock="Right" Margin="0,0,4,0" WindowChrome.IsHitTestVisibleInChrome="True" />
                 <TextBlock Text="Uninstall" Style="{StaticResource Text.Eyebrow}" VerticalAlignment="Center" />
             </DockPanel>
             <ItemsControl ItemsSource="{Binding StepBar}" Margin="0,8,0,14" Focusable="False">
@@ -52,18 +54,29 @@
                 <ItemsControl.ItemTemplate>
                     <DataTemplate DataType="{x:Type vm:WizardStepChip}">
                         <StackPanel>
-                            <Border Height="3" CornerRadius="2" Margin="0,0,6,6"
-                                    Background="{Binding IsCurrent, Converter={StaticResource BoolToBrush}, ConverterParameter='Brush.Accent|Brush.Progress.Track'}" />
+                            <Border x:Name="Track" Height="3" CornerRadius="2" Margin="0,0,6,6"
+                                    Background="{DynamicResource Brush.Progress.Track}" />
                             <StackPanel Orientation="Horizontal">
-                                <Border Width="18" Height="18" CornerRadius="9"
-                                        Background="{Binding IsDone, Converter={StaticResource BoolToBrush}, ConverterParameter='Brush.Success.Subtle|Brush.Surface.Sunken'}">
-                                    <TextBlock Text="{Binding Label}" FontSize="10.5" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                               Foreground="{Binding IsDone, Converter={StaticResource BoolToBrush}, ConverterParameter='Brush.Success|Brush.Text.Secondary'}" />
+                                <Border x:Name="Circle" Width="18" Height="18" CornerRadius="9"
+                                        Background="{DynamicResource Brush.Surface.Sunken}">
+                                    <TextBlock x:Name="StepLabel" Text="{Binding Label}" FontSize="10.5" FontWeight="SemiBold"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource Brush.Text.Secondary}" />
                                 </Border>
-                                <TextBlock Text="{Binding Title}" FontSize="12" Margin="6,0,0,0" VerticalAlignment="Center"
-                                           Foreground="{Binding IsCurrent, Converter={StaticResource BoolToBrush}, ConverterParameter='Brush.Text.Primary|Brush.Text.Tertiary'}" />
+                                <TextBlock x:Name="StepTitle" Text="{Binding Title}" FontSize="12" Margin="6,0,0,0" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource Brush.Text.Tertiary}" />
                             </StackPanel>
                         </StackPanel>
+                        <DataTemplate.Triggers>
+                            <DataTrigger Binding="{Binding IsCurrent}" Value="True">
+                                <Setter TargetName="Track" Property="Background" Value="{DynamicResource Brush.Accent}" />
+                                <Setter TargetName="StepTitle" Property="Foreground" Value="{DynamicResource Brush.Text.Primary}" />
+                                <Setter TargetName="StepTitle" Property="FontWeight" Value="SemiBold" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding IsDone}" Value="True">
+                                <Setter TargetName="Circle" Property="Background" Value="{DynamicResource Brush.Success.Subtle}" />
+                                <Setter TargetName="StepLabel" Property="Foreground" Value="{DynamicResource Brush.Success}" />
+                            </DataTrigger>
+                        </DataTemplate.Triggers>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
@@ -305,7 +318,7 @@
                         <ItemsControl ItemsSource="{Binding Errors}" Margin="14,4,14,10" Visibility="{Binding Errors.Count, Converter={StaticResource BoolToVis}}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <TextBlock Text="{Binding}" Style="{StaticResource Text.Caption}" Foreground="{DynamicResource Brush.Danger}" Margin="0,2" />
+                                    <TextBlock Text="{Binding}" Style="{StaticResource Text.Caption}" Foreground="{DynamicResource Brush.Danger.Text}" Margin="0,2" />
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
@@ -333,7 +346,7 @@
                     <Button Style="{StaticResource Button.Secondary}" Content="Cancel" Command="{Binding CancelCommand}" MinWidth="100" Margin="0,0,10,0" IsCancel="True" />
                     <Button Style="{StaticResource Button.Danger}" Command="{Binding StartCommand}" MinWidth="140">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="&#xE74D;" Style="{StaticResource Icon}" FontSize="14" Foreground="{DynamicResource Brush.Text.OnAccent}" />
+                            <TextBlock Text="&#xE74D;" Style="{StaticResource Icon}" FontSize="14" />
                             <TextBlock Text="Uninstall" Margin="8,0,0,0" />
                         </StackPanel>
                     </Button>
@@ -347,7 +360,7 @@
                     <Button Style="{StaticResource Button.Danger}" Command="{Binding RemoveSelectedLeftoversCommand}" MinWidth="160"
                             Visibility="{Binding HasRegistryLeftovers, Converter={StaticResource InvBoolToVis}}">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="&#xE74D;" Style="{StaticResource Icon}" FontSize="14" Foreground="{DynamicResource Brush.Text.OnAccent}" />
+                            <TextBlock Text="&#xE74D;" Style="{StaticResource Icon}" FontSize="14" />
                             <TextBlock Text="Remove ticked items" Margin="8,0,0,0" />
                         </StackPanel>
                     </Button>
@@ -355,7 +368,7 @@
                             Visibility="{Binding HasRegistryLeftovers, Converter={StaticResource BoolToVis}}">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="{Binding NextToRegistryText}" />
-                            <TextBlock Text="&#xE72A;" Style="{StaticResource Icon}" FontSize="12" Foreground="{DynamicResource Brush.Text.OnAccent}" Margin="8,0,0,0" />
+                            <TextBlock Text="&#xE72A;" Style="{StaticResource Icon}" FontSize="12" Margin="8,0,0,0" />
                         </StackPanel>
                     </Button>
                 </StackPanel>
@@ -367,7 +380,7 @@
                             ToolTip="Remove only the selected files and folders; leave the registry untouched" />
                     <Button Style="{StaticResource Button.Danger}" Command="{Binding RemoveSelectedLeftoversCommand}" MinWidth="170">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="&#xE74D;" Style="{StaticResource Icon}" FontSize="14" Foreground="{DynamicResource Brush.Text.OnAccent}" />
+                            <TextBlock Text="&#xE74D;" Style="{StaticResource Icon}" FontSize="14" />
                             <TextBlock Text="Back up &amp; remove selected" Margin="8,0,0,0" />
                         </StackPanel>
                     </Button>

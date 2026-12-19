@@ -28,7 +28,7 @@
                     <Image Source="pack://application:,,,/Assets/app-256.png" Width="14" Height="14" RenderOptions.BitmapScalingMode="HighQuality" />
                     <TextBlock Text="Easy Uninstall" FontWeight="SemiBold" Margin="6,0,0,0" Foreground="{DynamicResource Brush.Text.Primary}" VerticalAlignment="Center" />
                 </StackPanel>
-                <Button Grid.Column="1" Style="{StaticResource Button.Ghost}" Content="&#xE8BB;" FontFamily="{StaticResource Font.Icons}" FontSize="9" Padding="6,4" MinHeight="0" Click="OnClose" ToolTip="Hide widget" />
+                <Button Grid.Column="1" Style="{StaticResource Button.Ghost}" Content="&#xE8BB;" FontFamily="{StaticResource Font.Icons}" FontSize="9" Padding="6,4" MinHeight="0" Click="OnClose" ToolTip="Hide widget" AutomationProperties.Name="Hide widget" />
             </Grid>
 
             <!-- target -->

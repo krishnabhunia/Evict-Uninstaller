@@ -1,5 +1,7 @@
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
+using Evict.App.Controls;
 using Evict.Core.Services;
 
 namespace Evict.App.Views;
@@ -13,7 +15,7 @@ public sealed class VersionHistoryWindow : Window
     private readonly UpdateService _updater;
     private readonly ComboBox _direction = new() { Width = 170, Margin = new Thickness(0, 0, 12, 0) };
     private readonly ComboBox _channel = new() { Width = 170 };
-    private readonly ListBox _versions = new() { MinHeight = 210, Margin = new Thickness(0, 12, 0, 8) };
+    private readonly ListBox _versions = new();
     private readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap };
     private readonly Button _details = new() { Content = "ⓘ What's new in selected version", IsEnabled = false, MinWidth = 194, Margin = new Thickness(0, 0, 8, 0) };
     private readonly Button _choose = new() { Content = "Continue with selected version", MinWidth = 180, IsEnabled = false };
@@ -30,12 +32,16 @@ public sealed class VersionHistoryWindow : Window
         Height = 610;
         MinWidth = 530;
         MinHeight = 400;
-        WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        SetResourceReference(StyleProperty, "Window.Dialog");
         var root = new DockPanel { Margin = new Thickness(22) };
         Content = root;
+        App.UiState.ApplyToDialog(this);
 
-        var footer = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 14, 0, 0) };
+        var footer = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 14, 0, 0) };
         var cancel = new Button { Content = "Cancel", MinWidth = 85, Margin = new Thickness(10, 0, 0, 0) };
+        cancel.SetResourceReference(StyleProperty, "Button.Secondary");
+        _details.SetResourceReference(StyleProperty, "Button.Secondary");
+        _choose.SetResourceReference(StyleProperty, "Button.Primary");
         cancel.Click += (_, _) => Close();
         _choose.Click += (_, _) =>
         {
@@ -57,15 +63,25 @@ public sealed class VersionHistoryWindow : Window
         var heading = new StackPanel();
         DockPanel.SetDock(heading, Dock.Top);
         root.Children.Add(heading);
-        heading.Children.Add(new TextBlock { Text = "Choose an exact version", FontSize = 20, FontWeight = FontWeights.SemiBold });
-        heading.Children.Add(new TextBlock
+        var title = new DockPanel();
+        var theme = new ThemePicker { Compact = true, Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Top };
+        DockPanel.SetDock(theme, Dock.Right);
+        title.Children.Add(theme);
+        var titleText = new TextBlock { Text = "Choose an exact version", TextWrapping = TextWrapping.Wrap };
+        titleText.SetResourceReference(StyleProperty, "Text.Title");
+        title.Children.Add(titleText);
+        heading.Children.Add(title);
+        var subtitle = new TextBlock
         {
             Text = $"Installed: Evict {_updater.CurrentVersionLabel}. Updates are manual; you choose the release before any download.",
-            Margin = new Thickness(0, 5, 0, 12),
-            TextWrapping = TextWrapping.Wrap
-        });
+            Margin = new Thickness(0, 5, 0, 12)
+        };
+        subtitle.SetResourceReference(StyleProperty, "Text.Subtitle");
+        heading.Children.Add(subtitle);
 
-        var filters = new StackPanel { Orientation = Orientation.Horizontal };
+        var filters = new WrapPanel();
+        AutomationProperties.SetName(_direction, "Version direction");
+        AutomationProperties.SetName(_channel, "Release channel");
         _direction.Items.Add("Newer versions");
         _direction.Items.Add("Previous versions");
         _direction.SelectedIndex = 0;
@@ -81,8 +97,12 @@ public sealed class VersionHistoryWindow : Window
 
         var content = new DockPanel();
         root.Children.Add(content);
-        DockPanel.SetDock(_status, Dock.Bottom);
-        content.Children.Add(_status);
+        _status.SetResourceReference(StyleProperty, "Text.Subtitle");
+        var statusArea = new ScrollViewer { Content = _status, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = 72 };
+        DockPanel.SetDock(statusArea, Dock.Bottom);
+        content.Children.Add(statusArea);
+        _versions.SetResourceReference(StyleProperty, "ListBox.Flat");
+        AutomationProperties.SetName(_versions, "Available versions");
         _versions.DisplayMemberPath = nameof(VersionOption.Label);
         _versions.SelectionChanged += (_, _) =>
         {
@@ -99,7 +119,9 @@ public sealed class VersionHistoryWindow : Window
                 _status.Text = $"{(selected.Release.IsPreview ? "Beta / prerelease. " : "")}{notes.Split('\n').FirstOrDefault(x => x.Trim().StartsWith("- "))?.Trim() ?? "Select What's new to read the full implementation details."}  Confirmation is required before downloading.";
             }
         };
-        content.Children.Add(_versions);
+        var list = new Border { Child = _versions, Margin = new Thickness(0, 12, 0, 8), Padding = new Thickness(5) };
+        list.SetResourceReference(StyleProperty, "Card");
+        content.Children.Add(list);
         Loaded += async (_, _) =>
         {
             _status.Text = "Loading releases from GitHub…";
@@ -110,6 +132,7 @@ public sealed class VersionHistoryWindow : Window
             }
             catch (Exception ex)
             {
+                _status.SetResourceReference(TextBlock.ForegroundProperty, "Brush.Danger.Text");
                 _status.Text = "Could not load releases: " + ex.Message;
             }
         };
@@ -118,6 +141,7 @@ public sealed class VersionHistoryWindow : Window
     private void Refresh()
     {
         if (_direction.SelectedIndex < 0 || _channel.SelectedIndex < 0) return;
+        _status.ClearValue(TextBlock.ForegroundProperty);
         var older = _direction.SelectedIndex == 1;
         var installedMode = UpdateService.IsInstalledMode();
         var releases = UpdateChecker.SelectVersions(_available, _updater.CurrentVersionLabel, older, includePrereleases: true, installedMode);

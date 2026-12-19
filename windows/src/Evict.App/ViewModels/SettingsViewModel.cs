@@ -45,12 +45,6 @@ public sealed partial class SettingsViewModel : ObservableObject
         _ = RefreshScheduleStatusAsync();
     }
 
-    public bool IsDarkTheme
-    {
-        get => S.Theme == "Dark";
-        set { S.Theme = value ? "Dark" : "Light"; App.ApplyTheme(S.Theme); Save(); OnPropertyChanged(); }
-    }
-
     public IReadOnlyList<KeyValuePair<double, string>> TextSizeOptions => UiState.TextSizeOptions;
     public double TextSize
     {

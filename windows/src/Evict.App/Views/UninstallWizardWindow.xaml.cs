@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows;
+using Evict.App.Services;
 using Evict.App.ViewModels;
 
 namespace Evict.App.Views;
@@ -83,7 +84,7 @@ public partial class UninstallWizardWindow : Window
         {
             e.Cancel = true;
             App.Services.Settings.Save();
-            MessageBox.Show(this, "Please wait for the current operation to finish (or use 'Cancel remaining').", "Evict", MessageBoxButton.OK, MessageBoxImage.Information);
+            Dialogs.Info("Please wait for the current operation to finish (or use 'Cancel remaining').", "Evict");
         }
     }
 }

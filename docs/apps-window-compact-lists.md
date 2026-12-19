@@ -24,10 +24,10 @@ Browser extension rows already were about 41 px high, so that list keeps its row
 | 1 | Click a program, or move to it with the arrow keys | The panel opens for that program |
 | 2 | Right-click a program | Only the menu opens |
 | 3 | Tick a program's checkbox, or press Uninstall on its row | The panel does not open |
-| 4 | × on the panel | The panel closes; the program stays selected. A click on that program opens the panel again (4.6.1) |
+| 4 | × on the panel | The panel closes; the program stays selected. A click on that program opens the panel again (4.7.1) |
 | 5 | Double-click a program | The panel opens, also after × and when the switch is off |
 | 6 | Details switch beside the tabs, off | The panel never opens on a click; double-click still opens it |
-| 7 | The selected program leaves the list (filter, search, refresh) | The panel closes and stays closed until a program is clicked; a right-click after that still opens only the menu (4.6.1) |
+| 7 | The selected program leaves the list (filter, search, refresh) | The panel closes and stays closed until a program is clicked; a right-click after that still opens only the menu (4.7.1) |
 
 The selection bar for ticked programs is unchanged: it replaces the count line under the list.
 

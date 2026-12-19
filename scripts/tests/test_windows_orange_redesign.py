@@ -34,7 +34,7 @@ class WindowsOrangeRedesignTests(unittest.TestCase):
 
     def test_palette_and_rd1_resource_keys_survive_in_both_themes(self) -> None:
         definitions = []
-        for theme, expected in (("Light", "#E66B48"), ("Dark", "#FF916C")):
+        for theme, expected in (("Light", "#B33D17"), ("Dark", "#FF996E")):
             root = ET.parse(THEMES / f"{theme}.xaml").getroot()
             brushes = {
                 node.attrib.get(XAML_NS + "Key"): node.attrib.get("Color")
@@ -49,6 +49,18 @@ class WindowsOrangeRedesignTests(unittest.TestCase):
             self.assertIn("Brush.Accent.Text", brushes)
             definitions.append(set(brushes))
         self.assertEqual(*definitions)
+
+    def test_windows_and_settings_share_theme_switches(self) -> None:
+        # The floating uninstall target and command palette follow the host theme.
+        dialogs = [p for p in VIEWS.glob("*Window.xaml")
+                   if p.name not in ("EasyUninstallWindow.xaml", "SearchWindow.xaml")]
+        for path in [APP / "MainWindow.xaml", VIEWS / "SettingsView.xaml", *dialogs,
+                     VIEWS / "ReleaseNotesWindow.cs", VIEWS / "VersionHistoryWindow.cs"]:
+            with self.subTest(window=path.name):
+                self.assertIn("ThemePicker", read(path))
+        self.assertIn("MessageWindow", read(APP / "Services" / "Dialogs.cs"))
+        for path in [*VIEWS.glob("*.xaml"), *[APP / "Styles" / f for f in ("Controls.xaml", "DataGrid.xaml")]]:
+            self.assertNotIn("{StaticResource Brush.", read(path), path.name)
 
     def test_grouped_rail_preserves_rd1_tabbed_pages_and_search(self) -> None:
         vm = read(APP / "ViewModels" / "MainViewModel.cs")
