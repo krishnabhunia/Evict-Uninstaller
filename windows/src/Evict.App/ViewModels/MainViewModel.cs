@@ -97,7 +97,11 @@ public sealed partial class MainViewModel : ObservableObject
     private bool _navigating;
 
     [ObservableProperty] private ObservableObject? _currentPage;
-    [ObservableProperty] private PageKey _currentKey = PageKey.Health;
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(IsCompactHeader))] private PageKey _currentKey = PageKey.Health;
+
+    /// <summary>The three Apps pages use a one-line heading and show their search and buttons beside the tabs,
+    /// so the list gets the room.</summary>
+    public bool IsCompactHeader => CurrentKey is PageKey.Programs or PageKey.WindowsApps or PageKey.BrowserExtensions;
     [ObservableProperty] private string _currentTitle = "Home";
     [ObservableProperty] private string _currentSubtitle = "";
     /// <summary>Tabs under the header for the open menu entry; empty when it has a single page.</summary>
