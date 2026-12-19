@@ -1,5 +1,15 @@
 # Changelog
 
+## 4.4.0 — 2026-12-19
+
+<!-- Evict automatic release; base: win-v4.3.2 -->
+
+- ChatGPT-Evict-Auto-Exclude-Failed-Updates (#51)
+- Evict for Windows now adds programs with a confirmed failed update to **Updates → Excluded software** after the batch finishes. This is on by default and can be turned off in the same window.
+- The **Reason** column distinguishes manual entries from failed updates. Choose **Restore selected** or **Restore all** to see updates again, including later versions from that source.
+- The updater retains failure history and shows the number automatically excluded. Cancelled attempts, interrupted or timed-out installations, restarts, failed scans and Evict’s own updates do not trigger an exclusion.
+- Software Health now respects the same exclusions on its next scan. If settings cannot be saved, the previous list stays in place and Evict displays a warning.
+
 ## 4.3.2 — 2026-12-15
 
 <!-- Evict automatic release; base: win-v4.3.1 -->
