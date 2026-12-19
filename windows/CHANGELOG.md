@@ -1,5 +1,14 @@
 # Changelog
 
+## 4.7.0 — 2026-12-19
+
+<!-- Evict automatic release; base: win-v4.6.0 -->
+
+- ChatGPT-Evict-Windows-Themes (#55)
+- Switch between light and dark in the sidebar, Settings and dialogs. Open Evict windows update immediately, and the splash screen uses the saved theme.
+- Improve contrast for navigation, tables, menus, form controls, keyboard focus, selections and disabled states. Use the current theme for confirmation and error prompts, the tray menu and supported Windows 11 title bars.
+- Keep the compact Apps layout from #58 and the existing Updates list, output and update behavior. This revision is limited to the Windows theme redesign.
+
 ## 4.6.0 — 2026-12-19
 
 <!-- Evict automatic release; base: win-v4.5.0 -->
