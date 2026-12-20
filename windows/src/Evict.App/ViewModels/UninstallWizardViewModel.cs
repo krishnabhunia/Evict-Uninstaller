@@ -61,6 +61,9 @@ public sealed partial class UninstallJobViewModel : ObservableObject
     }
 }
 
+/// <summary>A Windows (Store) app Windows has removed, the leftovers found for it, and its History row.</summary>
+public sealed record RemovedWindowsApp(InstalledProgram Program, LeftoverScanResult Scan, Guid HistoryId, DateTime Timestamp);
+
 public sealed partial class UninstallWizardViewModel : ObservableObject
 {
     private readonly AppServices _services;
@@ -80,6 +83,32 @@ public sealed partial class UninstallWizardViewModel : ObservableObject
         RegistryReview = new LeftoverReviewViewModel();
         _ = DetectRunningAsync(programs);
     }
+
+    /// <summary>
+    /// Windows (Store) apps that Windows has already removed, with the leftovers found for each: the panel opens on
+    /// its Leftovers step. Nothing is uninstalled here, and the list is always shown – never removed automatically.
+    /// </summary>
+    public static UninstallWizardViewModel ForRemovedWindowsApps(AppServices services, IReadOnlyList<RemovedWindowsApp> apps)
+    {
+        var vm = new UninstallWizardViewModel(services, apps.Select(a => a.Program).ToList()) { _leftoversOnly = true };
+        foreach (var (jvm, app) in vm.Jobs.Zip(apps))
+        {
+            jvm.Job.Outcome = UninstallOutcome.Succeeded;
+            jvm.Job.Scan = app.Scan;
+            jvm.Job.Status = JobStatus.Completed;
+            jvm.Job.Message = $"Windows app: Removed. Found {app.Scan.Items.Count} leftover item(s).";
+            jvm.Sync();
+            vm._historyEntries[jvm.Job] = (app.HistoryId, app.Timestamp);
+            vm.Log($"{jvm.Name}: {jvm.Job.Message}");
+        }
+        vm.CreateRestorePoint = false;
+        vm.AutoClean = false;
+        vm.ShowLeftoverLists(vm.Jobs.SelectMany(j => j.Job.Scan!.Items).ToList());
+        return vm;
+    }
+
+    /// <summary>Opened for leftovers of apps Windows removed itself (no uninstaller ran in this panel).</summary>
+    private bool _leftoversOnly;
 
     private async Task DetectRunningAsync(IReadOnlyList<InstalledProgram> programs)
     {
@@ -155,6 +184,10 @@ public sealed partial class UninstallWizardViewModel : ObservableObject
     [ObservableProperty] private long _bytesReclaimed;
     [ObservableProperty] private long _bytesRemoved;
     [ObservableProperty] private bool _rebootRecommended;
+    /// <summary>Automatic mode left "Review" items in place – one line on the last page says how many and where to find them.</summary>
+    [ObservableProperty] private string _leftForReviewText = "";
+    /// <summary>Items in use during the cleanup that Windows deletes at the next restart.</summary>
+    private readonly HashSet<LeftoverItem> _scheduledForRestart = new();
     public ObservableCollection<string> Errors { get; } = new();
 
     public bool AnythingChanged { get; private set; }
@@ -257,20 +290,27 @@ public sealed partial class UninstallWizardViewModel : ObservableObject
                 return;
             }
 
-            Review.Load(leftovers.Where(i => !i.IsRegistry), selectLowConfidence: false);
-            RegistryReview.Load(leftovers.Where(i => i.IsRegistry), selectLowConfidence: false);
-            OnPropertyChanged(nameof(HasFileLeftovers));
-            OnPropertyChanged(nameof(HasRegistryLeftovers));
-            OnPropertyChanged(nameof(NextToRegistryText));
+            LoadLeftoverLists(leftovers);
             // A forced removal deletes a program that is still installed: always let the user see the list first.
             if (AutoClean && Jobs.All(j => j.Job.Scan is null || UninstallOrchestrator.CanAutoClean(j.Job)))
             {
-                await CleanAsync(Review.Items.Concat(RegistryReview.Items).Where(i => i.IsHigh).Select(i => i.Item).ToList());
+                // Automatic mode: "Safe" and "Likely" items that can be put back. "Review" items always stay.
+                var auto = UninstallOrchestrator.AutoCleanItems(leftovers, SendToRecycleBin);
+                int left = leftovers.Count - auto.Count;
+                if (left > 0)
+                {
+                    LeftForReviewText = $"{left} leftover item(s) need your review and were left in place – they are listed in the log below.";
+                    Log($"Automatic removal: {auto.Count} item(s) selected, {left} left in place for review"
+                        + (SendToRecycleBin ? "." : " (the Recycle Bin is off, so only \"Safe\" files and folders are removed automatically)."));
+                    foreach (var item in leftovers.Except(auto)) Log("  left for review: " + item.Path);
+                }
+                if (auto.Count == 0) { FinishWithoutCleanup(); return; }
+                await CleanAsync(auto);
             }
             else
             {
                 if (AutoClean) Log("Automatic removal is off for this run: a program was force-uninstalled – review the list.");
-                Step = Review.HasItems ? WizardStep.Review : WizardStep.RegistryReview;
+                ShowLeftoverLists(leftovers);
             }
         }
         catch (OperationCanceledException)
@@ -293,6 +333,23 @@ public sealed partial class UninstallWizardViewModel : ObservableObject
             FinishWithoutCleanup();
             OfferRollback("Something went wrong during the uninstall: " + ex.Message);
         }
+    }
+
+    /// <summary>Fills the two leftover lists (files/folders, registry) and shows the first one that has items.</summary>
+    private void ShowLeftoverLists(IReadOnlyList<LeftoverItem> leftovers)
+    {
+        LoadLeftoverLists(leftovers);
+        CanCancel = false;
+        Step = Review.HasItems ? WizardStep.Review : WizardStep.RegistryReview;
+    }
+
+    private void LoadLeftoverLists(IReadOnlyList<LeftoverItem> leftovers)
+    {
+        Review.Load(leftovers.Where(i => !i.IsRegistry), selectLowConfidence: false);
+        RegistryReview.Load(leftovers.Where(i => i.IsRegistry), selectLowConfidence: false);
+        OnPropertyChanged(nameof(HasFileLeftovers));
+        OnPropertyChanged(nameof(HasRegistryLeftovers));
+        OnPropertyChanged(nameof(NextToRegistryText));
     }
 
     // ───────────────────────────── one program ─────────────────────────────
@@ -538,7 +595,9 @@ public sealed partial class UninstallWizardViewModel : ObservableObject
         await CleanAsync(selected);
     }
 
-    private async Task CleanAsync(IReadOnlyList<LeftoverItem> items)
+    private Task CleanAsync(IReadOnlyList<LeftoverItem> items) => CleanAsync(items, SendToRecycleBin);
+
+    private async Task CleanAsync(IReadOnlyList<LeftoverItem> items, bool sendToRecycleBin)
     {
         Step = WizardStep.Cleaning;
         ProgressIndeterminate = false;
@@ -548,18 +607,25 @@ public sealed partial class UninstallWizardViewModel : ObservableObject
         try
         {
             _undo.BeginIfFirst();
-            var result = await _services.Cleaner.CleanAsync(items, new CleanupOptions { SendToRecycleBin = SendToRecycleBin, BackupLabel = label }, progress, CancellationToken.None);
-            _undo.Record(items, result, SendToRecycleBin);
+            var result = await _services.Cleaner.CleanAsync(items, new CleanupOptions { SendToRecycleBin = sendToRecycleBin, BackupLabel = label }, progress, CancellationToken.None);
+            _undo.Record(items, result, sendToRecycleBin);
             _cleanupLedger.Record(result);
             foreach (var item in result.RemovedItems) _cleanupFailures.Remove(item);
             foreach (var (item, _) in result.Errors) _cleanupFailures.Add(item);
+            foreach (var item in result.ScheduledForRestart) { _cleanupFailures.Remove(item); _scheduledForRestart.Add(item); }
+            foreach (var parent in result.EmptyParentsRemoved) Log("Removed empty vendor folder/key: " + parent);
+            if (result.ScheduledForRestart.Count > 0)
+            {
+                foreach (var item in result.ScheduledForRestart) Log("In use – Windows deletes it at the next restart: " + item.Path);
+                Log($"{result.ScheduledForRestart.Count} item(s) are in use and are deleted at the next restart.");
+            }
             RegistryBackupFile = _undo.RegistryBackupFile;
             CanUndoCleanup = _undo.CanUndo;
             if (result.RegistryBackupFile != null) Log("Registry backup: " + result.RegistryBackupFile);
             UpdateCleanupTotals();
             foreach (var (item, error) in result.Errors) Errors.Add($"{item.Path}: {error}");
             Log($"Cleanup: {result.Removed} removed, {result.Failed} failed. {CleanupSpaceText}");
-            int regTotal = items.Count(i => i.Kind is LeftoverKind.RegistryKey or LeftoverKind.RegistryValue or LeftoverKind.StartupEntry);
+            int regTotal = items.Count(i => i.IsRegistry);
             int adminNeeded = result.Errors.Count(e => e.Error.Contains("Administrator rights", StringComparison.Ordinal));
             if (regTotal > 0)
             {
@@ -599,10 +665,27 @@ public sealed partial class UninstallWizardViewModel : ObservableObject
     {
         var sample = string.Join("\n", result.Errors.Take(5).Select(e => $"  •  {e.Item.Path}: {e.Error}")) + (result.Errors.Count > 5 ? $"\n  … and {result.Errors.Count - 5} more" : "");
         var options = new List<string> { "Retry the failed items (closes the program's processes first)" };
-        if (CanUndoCleanup) options.Add("Undo – put back everything this cleanup removed");
+        // Files and folders the Recycle Bin refused, or that are in use: delete them for good; what is still in use goes at the next restart.
+        var stuckFiles = result.Errors.Select(e => e.Item).Where(i => i.IsFileSystem).ToList();
+        int permanentIndex = -1;
+        if (stuckFiles.Count > 0)
+        {
+            permanentIndex = options.Count;
+            options.Add(IsElevated
+                ? $"Delete {stuckFiles.Count} file/folder item(s) permanently – anything still in use is removed at the next restart (cannot be undone)"
+                : $"Delete {stuckFiles.Count} file/folder item(s) permanently, without the Recycle Bin (cannot be undone)");
+        }
+        int undoIndex = -1;
+        if (CanUndoCleanup) { undoIndex = options.Count; options.Add("Undo – put back everything this cleanup removed"); }
         options.Add("Keep it as it is (the failed items are listed on the summary)");
         int pick = Dialogs.Choose($"{result.Failed} leftover item(s) could not be removed", sample, options, cancelIndex: options.Count - 1);
-        if (pick == 0)
+        if (pick == permanentIndex && permanentIndex >= 0)
+        {
+            foreach (var item in stuckFiles) Errors.Remove(Errors.FirstOrDefault(x => x.StartsWith(item.Path + ":", StringComparison.Ordinal)) ?? "");
+            Log($"Deleting {stuckFiles.Count} item(s) permanently; anything in use is removed at the next restart.");
+            await CleanAsync(stuckFiles, sendToRecycleBin: false);
+        }
+        else if (pick == 0)
         {
             var retry = result.Errors.Select(e => e.Item).ToList();
             foreach (var j in Jobs.Where(j => j.Job.Scan?.Items.Any(retry.Contains) == true))
@@ -616,7 +699,7 @@ public sealed partial class UninstallWizardViewModel : ObservableObject
             Log($"Retrying {retry.Count} item(s).");
             await CleanAsync(retry);
         }
-        else if (pick == 1 && CanUndoCleanup)
+        else if (pick == undoIndex && undoIndex >= 0)
         {
             await UndoCleanupAsync(confirm: false);
         }
@@ -688,7 +771,8 @@ public sealed partial class UninstallWizardViewModel : ObservableObject
         ProgramsUninstalled = Jobs.Count(j => j.Job.Status == JobStatus.Completed);
         ProgramsWithWarnings = Jobs.Count(j => j.Job.Status is JobStatus.CompletedWithWarnings or JobStatus.Failed or JobStatus.Cancelled
                                                || (j.Job.Status == JobStatus.Skipped && j.Job.Attempts.Count > 0));
-        RebootRecommended = Jobs.Any(j => j.Job.RunResult?.ExitCode is 3010 or 1641) || Errors.Any(e => e.Contains("restart", StringComparison.OrdinalIgnoreCase));
+        RebootRecommended = Jobs.Any(j => j.Job.RunResult?.ExitCode is 3010 or 1641) || Errors.Any(e => e.Contains("restart", StringComparison.OrdinalIgnoreCase))
+                            || _scheduledForRestart.Count > 0;
         OnPropertyChanged(nameof(BytesReclaimedText));
 
         // Stable operation IDs let retries and partial restores correct the existing persisted row.
@@ -711,7 +795,7 @@ public sealed partial class UninstallWizardViewModel : ObservableObject
                 ProgramName = j.Name,
                 Publisher = j.Job.Program.Publisher,
                 Version = j.Job.Program.DisplayVersion,
-                Method = j.Job.ForceRemoval ? UninstallMethod.Force : QuietMode ? UninstallMethod.Quiet : UninstallMethod.Standard,
+                Method = j.Job.ForceRemoval ? UninstallMethod.Force : QuietMode && !_leftoversOnly ? UninstallMethod.Quiet : UninstallMethod.Standard,
                 ExitCode = j.Job.RunResult?.ExitCode,
                 Succeeded = j.Job.Status == JobStatus.Completed && failed == 0,
                 LeftoversFound = found,
@@ -719,6 +803,7 @@ public sealed partial class UninstallWizardViewModel : ObservableObject
                 BytesRemoved = totals.BytesRemoved,
                 BytesReclaimed = totals.BytesReclaimed,
                 Notes = j.Job.Message + (found > 0 ? $" Cleanup: {totals.Count} removed, {failed} failed." : "")
+                    + (owned.Count(_scheduledForRestart.Contains) is > 0 and var later ? $" {later} deleted at the next restart." : "")
                     + (j.Job.ForceRemoval && !j.Job.ForceRemovalVerified ? " Complete application removal could not be verified." : ""),
                 InstallLocation = j.Job.Program.InstallLocation,
             });
@@ -743,6 +828,20 @@ public sealed partial class UninstallWizardViewModel : ObservableObject
 
     [RelayCommand]
     private void Close() => RequestClose?.Invoke();
+
+    /// <summary>
+    /// The panel was closed on a leftover list without removing anything. The uninstall itself happened, so it still
+    /// gets its History rows and a log line that says the leftovers were left where they are.
+    /// </summary>
+    public void OnClosedAtLeftoverList()
+    {
+        if (Step is not (WizardStep.Review or WizardStep.RegistryReview)) return;
+        int listed = Review.TotalCount + RegistryReview.TotalCount;
+        Log($"Closed at the leftover list: {listed} item(s) were found and left in place.");
+        foreach (var j in Jobs.Where(j => j.Job.Scan is { Items.Count: > 0 }))
+            j.Job.Message += " The leftover list was closed without removing anything.";
+        FinishWithoutCleanup();
+    }
 
     [RelayCommand]
     private void CopyLog() => Dialogs.CopyToClipboard(string.Join(Environment.NewLine, LogLines));

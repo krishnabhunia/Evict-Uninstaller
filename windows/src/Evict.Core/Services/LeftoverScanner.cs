@@ -18,14 +18,17 @@ public sealed class LeftoverScanner
     private const string UninstallSubKey = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall";
     private readonly Func<IReadOnlyList<InstalledProgram>> _installedPrograms;
     private readonly IReadOnlyList<string>? _fileSystemRoots;
+    private readonly IReadOnlyList<string>? _profileRoots;
 
     public LeftoverScanner() : this(() => new InstalledProgramsService().Enumerate(new ProgramsQueryOptions
         { IncludeSystemComponents = true, IncludeUpdates = true, MeasureMissingSizes = false, ReadUsageData = false, RequireCompleteInventory = true })) { }
 
-    internal LeftoverScanner(Func<IReadOnlyList<InstalledProgram>> installedPrograms, IReadOnlyList<string>? fileSystemRoots = null)
+    internal LeftoverScanner(Func<IReadOnlyList<InstalledProgram>> installedPrograms, IReadOnlyList<string>? fileSystemRoots = null,
+        IReadOnlyList<string>? profileRoots = null)
     {
         _installedPrograms = installedPrograms;
         _fileSystemRoots = fileSystemRoots;
+        _profileRoots = profileRoots;
     }
 
     // ───────────────────────────── fingerprint ─────────────────────────────
@@ -94,6 +97,25 @@ public sealed class LeftoverScanner
             keys.Add(new CandidateKey(leafKey, LeftoverConfidence.Medium));
     }
 
+    /// <summary>
+    /// Fingerprint of a Windows (Store) app that Windows has just removed. It has no install folder to check (WindowsApps
+    /// is Windows' own); what identifies its leftovers is the package family name and, for a second look, its display name.
+    /// </summary>
+    public static ProgramFingerprint FingerprintForAppx(AppxPackageInfo package)
+    {
+        // A package without a readable display name is called by the last part of its package name ("Vendor.AppName").
+        var name = !string.IsNullOrWhiteSpace(package.DisplayName) ? package.DisplayName! : package.Name[(package.Name.LastIndexOf('.') + 1)..];
+        var publisher = package.PublisherDisplayName;
+        return new ProgramFingerprint
+        {
+            DisplayName = name,
+            Publisher = publisher,
+            NameKeys = NameNormalizer.CandidateKeys(name),
+            PublisherToken = NameNormalizer.PublisherKey(publisher),
+            PackageFamilyName = string.IsNullOrWhiteSpace(package.PackageFamilyName) ? null : package.PackageFamilyName,
+        };
+    }
+
     /// <summary>Fingerprint for Force Uninstall of an arbitrary folder / executable.</summary>
     public static ProgramFingerprint FingerprintFromPath(string path, string? displayName = null)
     {
@@ -137,7 +159,7 @@ public sealed class LeftoverScanner
     {
         var sw = Stopwatch.StartNew();
         var result = new LeftoverScanResult();
-        var ctx = new ScanContext(fp, options, result, ct, _installedPrograms(), _fileSystemRoots);
+        var ctx = new ScanContext(fp, options, result, ct, _installedPrograms(), _fileSystemRoots, _profileRoots);
 
         try
         {
@@ -145,7 +167,9 @@ public sealed class LeftoverScanner
             ScanInstallLocation(ctx);
 
             progress?.Report(new ProgressReport("Scanning Program Files and application data…", 15));
+            ScanAppxPackageData(ctx);
             ScanFileSystemRoots(ctx);
+            ScanProfileDotFolders(ctx);
 
             if (options.ScanShortcuts)
             {
@@ -178,6 +202,13 @@ public sealed class LeftoverScanner
             Log.Error("Leftover scan failed", ex);
         }
 
+        // A Windows app's display name is not tied to folder and key names the way an installer's is: whatever was
+        // found by name alone is "Review" (never pre-ticked). Only items carrying its package family name are "Safe".
+        if (fp.PackageFamilyName != null)
+        {
+            foreach (var item in result.Items.Where(i => i.Confidence == LeftoverConfidence.Medium)) item.Confidence = LeftoverConfidence.Low;
+        }
+
         // Drop low-confidence items when asked, and children of already-included folders.
         var items = result.Items
             .Where(i => options.IncludeLowConfidence || i.Confidence != LeftoverConfidence.Low)
@@ -206,12 +237,17 @@ public sealed class LeftoverScanner
         private readonly IReadOnlyList<InstalledProgram> _installedPrograms;
         private readonly HashSet<string> _remainingNameKeys;
         public IReadOnlyList<string>? FileSystemRootOverride { get; }
+        public IReadOnlyList<string>? ProfileRootOverride { get; }
+        /// <summary>Tests point the scan at their own folders: the real profile and registry are then left alone.</summary>
+        public bool HasRootOverride => FileSystemRootOverride != null || ProfileRootOverride != null;
 
-        public ScanContext(ProgramFingerprint fp, LeftoverScanOptions options, LeftoverScanResult result, CancellationToken ct, IReadOnlyList<InstalledProgram> installedPrograms, IReadOnlyList<string>? fileSystemRoots)
+        public ScanContext(ProgramFingerprint fp, LeftoverScanOptions options, LeftoverScanResult result, CancellationToken ct, IReadOnlyList<InstalledProgram> installedPrograms,
+            IReadOnlyList<string>? fileSystemRoots, IReadOnlyList<string>? profileRoots)
         {
             Fp = fp; Options = options; Result = result; Ct = ct;
             _installedPrograms = installedPrograms;
             FileSystemRootOverride = fileSystemRoots;
+            ProfileRootOverride = profileRoots;
             _remainingNameKeys = installedPrograms.Where(p =>
                     !(Fp.KeyName != null && Fp.Scope == p.Scope && string.Equals(Fp.KeyName, p.KeyName, StringComparison.OrdinalIgnoreCase)))
                 .Select(p => NameNormalizer.ToKey(p.DisplayName)).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -283,6 +319,17 @@ public sealed class LeftoverScanner
             });
         }
 
+        public void AddPathEntry(RegistryHive hive, string subKey, string segment, string detail)
+        {
+            var display = RegistryPaths.Display(hive, RegistryView.Registry64, subKey, "Path") + " → " + segment;
+            if (!SeenPaths.Add("REG:" + display)) return;
+            Result.Items.Add(new LeftoverItem
+            {
+                Kind = LeftoverKind.PathEntry, Path = display, Detail = detail, Confidence = LeftoverConfidence.High,
+                Hive = hive, RegView = RegistryView.Registry64, SubKey = subKey, ValueName = "Path", PathSegment = segment, ProgramName = Fp.DisplayName,
+            });
+        }
+
         public void AddRegistryValue(RegistryHive hive, RegistryView view, string subKey, string valueName, LeftoverKind kind, LeftoverConfidence confidence, string detail)
         {
             var display = RegistryPaths.Display(hive, view, subKey, valueName);
@@ -348,13 +395,19 @@ public sealed class LeftoverScanner
             foreach (var root in roots) yield return root;
             yield break;
         }
-        yield return Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
-        yield return Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86);
-        yield return Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
+        if (!ctx.Options.UserScopeOnly)
+        {
+            yield return Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+            yield return Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86);
+            // Shared components: "Program Files\Common Files\<Vendor>\<Program>".
+            yield return Environment.GetFolderPath(Environment.SpecialFolder.CommonProgramFiles);
+            yield return Environment.GetFolderPath(Environment.SpecialFolder.CommonProgramFilesX86);
+            yield return Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
+        }
 
         // User data folders (Documents, Pictures…) are deliberately NOT scanned – a program called
         // "Photos" must never cause the user's photo folder to be proposed for deletion.
-        foreach (var profile in UserProfileRoots(ctx.Options.ScanAllUserProfiles))
+        foreach (var profile in UserProfileRoots(ctx.Options.ScanAllUserProfiles && !ctx.Options.UserScopeOnly))
         {
             yield return Path.Combine(profile, "AppData", "Local");
             yield return Path.Combine(profile, "AppData", "Local", "Programs");
@@ -407,6 +460,66 @@ public sealed class LeftoverScanner
                     }
                 }
             }
+        }
+    }
+
+    private static IEnumerable<string> ProfileRoots(ScanContext ctx) =>
+        ctx.ProfileRootOverride ?? (ctx.HasRootOverride
+            ? Array.Empty<string>()
+            : UserProfileRoots(ctx.Options.ScanAllUserProfiles && !ctx.Options.UserScopeOnly).ToList());
+
+    /// <summary>
+    /// "C:\Users\&lt;user&gt;\.name" – settings folders some programs keep directly in the profile. Only an exact name match
+    /// counts, shared stores (.ssh, .aws…) are never listed, and the result is always "Review": the user decides.
+    /// </summary>
+    private static void ScanProfileDotFolders(ScanContext ctx)
+    {
+        var enumOpts = new EnumerationOptions { IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint };
+        foreach (var profile in ProfileRoots(ctx).Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            ctx.Ct.ThrowIfCancellationRequested();
+            if (string.IsNullOrEmpty(profile) || !Directory.Exists(profile)) continue;
+            List<string> dirs;
+            try { dirs = Directory.EnumerateDirectories(profile, ".*", enumOpts).ToList(); } catch { continue; }
+            foreach (var dir in dirs)
+            {
+                var leaf = Path.GetFileName(dir);
+                if (!LeftoverPlaces.IsDotFolderName(leaf)) continue;
+                var bare = leaf.TrimStart('.');
+                if (NameNormalizer.Match(bare, ctx.Keys, allowFuzzy: false) is null || !ctx.CanNameMatch(bare)) continue;
+                ctx.AddFolder(dir, LeftoverConfidence.Low, $"Settings folder in the user profile named like \"{ctx.Fp.DisplayName}\"; review before removing");
+            }
+        }
+    }
+
+    /// <summary>
+    /// A removed Windows (Store) app: "AppData\Local\Packages\&lt;package family&gt;" of each searched profile, the shared
+    /// "ProgramData\Packages\&lt;package family&gt;", and the app's settings keys of the signed-in user. Windows normally
+    /// removes them with the app; what is still there carries the exact package family name.
+    /// </summary>
+    private static void ScanAppxPackageData(ScanContext ctx)
+    {
+        var family = ctx.Fp.PackageFamilyName;
+        if (string.IsNullOrWhiteSpace(family) || family.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || !family.Contains('_')) return;
+        const string detail = "Data of the removed Windows app (same package family name)";
+        foreach (var profile in ProfileRoots(ctx).Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            if (string.IsNullOrEmpty(profile)) continue;
+            var data = Path.Combine(profile, "AppData", "Local", "Packages", family);
+            try { if (Directory.Exists(data)) ctx.AddFolder(data, LeftoverConfidence.High, detail); } catch { /* ignore */ }
+        }
+        if (!ctx.Options.UserScopeOnly && !ctx.HasRootOverride)
+        {
+            var shared = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Packages", family);
+            try { if (Directory.Exists(shared)) ctx.AddFolder(shared, LeftoverConfidence.High, detail); } catch { /* ignore */ }
+        }
+        if (!ctx.Options.ScanRegistry || ctx.HasRootOverride) return;
+        const string current = @"SOFTWARE\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion";
+        foreach (var parent in new[] { current + @"\AppContainer\Storage", current + @"\AppModel\SystemAppData" })
+        {
+            var subKey = parent + "\\" + family;
+            if (KeyExists(RegistryHive.CurrentUser, RegistryView.Registry64, subKey))
+                ctx.AddRegistryKey(RegistryHive.CurrentUser, RegistryView.Registry64, subKey, LeftoverConfidence.High, "Settings of the removed Windows app (same package family name)");
         }
     }
 
@@ -481,10 +594,13 @@ public sealed class LeftoverScanner
 
     // ───────────────────────────── registry ─────────────────────────────
 
-    private static IEnumerable<(RegistryHive Hive, RegistryView View)> SoftwareRoots()
+    private static IEnumerable<(RegistryHive Hive, RegistryView View)> SoftwareRoots(bool userScopeOnly = false)
     {
-        yield return (RegistryHive.LocalMachine, RegistryView.Registry64);
-        yield return (RegistryHive.LocalMachine, RegistryView.Registry32);
+        if (!userScopeOnly)
+        {
+            yield return (RegistryHive.LocalMachine, RegistryView.Registry64);
+            yield return (RegistryHive.LocalMachine, RegistryView.Registry32);
+        }
         yield return (RegistryHive.CurrentUser, RegistryView.Registry64);
     }
 
@@ -511,7 +627,7 @@ public sealed class LeftoverScanner
         }
 
         // 2. Vendor / product keys under HKLM\SOFTWARE (64 + 32) and HKCU\Software.
-        foreach (var (hive, view) in SoftwareRoots())
+        foreach (var (hive, view) in SoftwareRoots(ctx.Options.UserScopeOnly))
         {
             ctx.Ct.ThrowIfCancellationRequested();
             try
@@ -551,6 +667,13 @@ public sealed class LeftoverScanner
             catch (Exception ex) { ctx.Result.Warnings.Add($"Registry {hive}/{view}: {ex.Message}"); }
         }
 
+        if (ctx.Options.UserScopeOnly)
+        {
+            // Other accounts may still use the app: nothing machine-wide and nothing shared is looked at.
+            ScanVendorSubKeys(ctx);
+            return;
+        }
+
         var loc = !string.IsNullOrEmpty(ctx.Fp.InstallLocation) && !PathUtil.IsProtectedRoot(ctx.Fp.InstallLocation, checkProtectedNames: false)
             ? PathUtil.NormalizeForCompare(ctx.Fp.InstallLocation) : null;
         var exeNames = ctx.Fp.ExecutableNames.Where(e => !ShortcutInspector.IsGenericExeName(e)).ToList();
@@ -587,13 +710,78 @@ public sealed class LeftoverScanner
             @"SYSTEM\CurrentControlSet\Services\SharedAccess\Parameters\FirewallPolicy\FirewallRules", folder, LeftoverConfidence.High, "Windows Firewall rule");
         ScanValuesByData(ctx, RegistryHive.CurrentUser, RegistryView.Registry64,
             @"SOFTWARE\Microsoft\Windows\CurrentVersion\Run", folder, LeftoverConfidence.High, "Startup entry");
+        ScanPathEntries(ctx, folder);
+        ScanEventLogSources(ctx, folder);
         ScanOtherUsers(ctx);
+    }
+
+    internal const string MachineEnvironmentKey = @"SYSTEM\CurrentControlSet\Control\Session Manager\Environment";
+    internal const string UserEnvironmentKey = "Environment";
+
+    /// <summary>PATH entries (system and user) that point at the program's folder or into it. Only that entry is offered, never the variable.</summary>
+    private static void ScanPathEntries(ScanContext ctx, string? folder)
+    {
+        if (string.IsNullOrEmpty(folder)) return;
+        foreach (var (hive, subKey, label) in new[]
+                 {
+                     (RegistryHive.LocalMachine, MachineEnvironmentKey, "system PATH"),
+                     (RegistryHive.CurrentUser, UserEnvironmentKey, "user PATH"),
+                 })
+        {
+            try
+            {
+                using var baseKey = RegistryKey.OpenBaseKey(hive, RegistryView.Registry64);
+                using var key = baseKey.OpenSubKey(subKey);
+                if (key?.GetValue("Path", null, RegistryValueOptions.DoNotExpandEnvironmentNames) is not string value) continue;
+                foreach (var segment in LeftoverPlaces.PathSegmentsUnder(value, folder, Environment.ExpandEnvironmentVariables))
+                    ctx.AddPathEntry(hive, subKey, segment, $"Entry in the {label} that points into the program folder");
+            }
+            catch { /* access denied */ }
+        }
+    }
+
+    private const string EventLogKey = @"SYSTEM\CurrentControlSet\Services\EventLog";
+    private static readonly string[] EventLogFileValues = { "EventMessageFile", "CategoryMessageFile", "ParameterMessageFile" };
+
+    /// <summary>Event-log sources the program registered: SYSTEM\…\EventLog\&lt;log&gt;\&lt;source&gt; whose message file lies in the program folder.</summary>
+    private static void ScanEventLogSources(ScanContext ctx, string? folder)
+    {
+        if (string.IsNullOrEmpty(folder)) return;
+        try
+        {
+            using var baseKey = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
+            using var logs = baseKey.OpenSubKey(EventLogKey);
+            if (logs is null) return;
+            foreach (var logName in logs.GetSubKeyNames())
+            {
+                ctx.Ct.ThrowIfCancellationRequested();
+                try
+                {
+                    using var log = logs.OpenSubKey(logName);
+                    if (log is null) continue;
+                    foreach (var source in log.GetSubKeyNames())
+                    {
+                        if (source.Equals(logName, StringComparison.OrdinalIgnoreCase)) continue; // the log's own default source
+                        using var sk = log.OpenSubKey(source);
+                        if (sk is null) continue;
+                        bool owned = EventLogFileValues.Any(v => sk.GetValue(v, null, RegistryValueOptions.DoNotExpandEnvironmentNames) is string data
+                            && RegistryLeftoverRules.ReferencesFolder(Environment.ExpandEnvironmentVariables(data), folder));
+                        if (owned)
+                            ctx.AddRegistryKey(RegistryHive.LocalMachine, RegistryView.Registry64, $"{EventLogKey}\\{logName}\\{source}", LeftoverConfidence.High, "Event log source registered by the program");
+                    }
+                }
+                catch (OperationCanceledException) { throw; }
+                catch { /* the Security log and some others need more than administrator rights */ }
+            }
+        }
+        catch (OperationCanceledException) { throw; }
+        catch { /* ignore */ }
     }
 
     /// <summary>SOFTWARE\&lt;any vendor&gt;\&lt;Program&gt; – for programs whose registry vendor name differs from the publisher shown in Programs &amp; Features.</summary>
     private static void ScanVendorSubKeys(ScanContext ctx)
     {
-        foreach (var (hive, view) in SoftwareRoots())
+        foreach (var (hive, view) in SoftwareRoots(ctx.Options.UserScopeOnly))
         {
             ctx.Ct.ThrowIfCancellationRequested();
             try

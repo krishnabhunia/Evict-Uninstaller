@@ -85,6 +85,10 @@ public partial class UninstallWizardWindow : Window
             e.Cancel = true;
             App.Services.Settings.Save();
             Dialogs.Info("Please wait for the current operation to finish (or use 'Cancel remaining').", "Evict");
+            return;
         }
+        // Closed on the leftover list: nothing is removed, but the run is still written to History and the log.
+        if (DataContext is UninstallWizardViewModel { Step: WizardStep.Review or WizardStep.RegistryReview } vm)
+            vm.OnClosedAtLeftoverList();
     }
 }

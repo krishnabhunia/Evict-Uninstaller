@@ -98,7 +98,7 @@
                     <CheckBox Style="{StaticResource SettingRow}" IsChecked="{Binding QuietUninstall}" Content="Prefer silent uninstall when the installer supports it" />
                     <TextBlock Style="{StaticResource Hint}" Text="MSI, Inno Setup, NSIS and InstallShield uninstallers can run without showing their own wizard. Others still show it." />
                     <CheckBox Style="{StaticResource SettingRow}" IsChecked="{Binding AutoCleanLeftovers}" Content="Remove leftovers automatically after the uninstaller finishes (skip the review step)" />
-                    <TextBlock Style="{StaticResource Hint}" Text="Only 'Safe' and 'Likely' items are removed automatically – 'Review' items are always left for you to decide." />
+                    <TextBlock Style="{StaticResource Hint}" Text="Only 'Safe' and 'Likely' items are removed automatically – 'Review' items are always left for you to decide. 'Likely' files and folders go automatically only while the Recycle Bin option below is on. Force removals and Windows apps always show the list." />
                     <CheckBox Style="{StaticResource SettingRow}" IsChecked="{Binding SendToRecycleBin}" Content="Send leftover files and folders to the Recycle Bin instead of deleting permanently" />
                     <TextBlock Style="{StaticResource Hint}" Text="Files in the Recycle Bin can be put back with 'Undo leftover removal' at the end of the uninstall." />
                     <StackPanel Orientation="Horizontal" Margin="0,0,0,4">

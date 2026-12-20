@@ -12,6 +12,8 @@ public enum LeftoverKind
     StartupEntry,
     Service,
     ScheduledTask,
+    /// <summary>One folder inside the PATH environment variable (the variable itself is kept; only this entry is taken out).</summary>
+    PathEntry,
 }
 
 public enum LeftoverConfidence
@@ -34,7 +36,7 @@ public sealed class LeftoverItem
 
     public long SizeBytes { get; set; }
     public string? Detail { get; init; }
-    public LeftoverConfidence Confidence { get; init; } = LeftoverConfidence.Medium;
+    public LeftoverConfidence Confidence { get; set; } = LeftoverConfidence.Medium;
 
     /// <summary>Program display name this leftover belongs to (for grouping in batch mode).</summary>
     public string? ProgramName { get; init; }
@@ -44,13 +46,15 @@ public sealed class LeftoverItem
     public RegistryView RegView { get; init; } = RegistryView.Default;
     public string? SubKey { get; init; }
     public string? ValueName { get; init; }
+    /// <summary><see cref="LeftoverKind.PathEntry"/>: the entry exactly as it is written inside the PATH value.</summary>
+    public string? PathSegment { get; init; }
 
     // Service / task specifics
     public string? ServiceName { get; init; }
     public string? TaskName { get; init; }
 
     public bool IsFileSystem => Kind is LeftoverKind.Folder or LeftoverKind.File or LeftoverKind.Shortcut;
-    public bool IsRegistry => Kind is LeftoverKind.RegistryKey or LeftoverKind.RegistryValue or LeftoverKind.StartupEntry;
+    public bool IsRegistry => Kind is LeftoverKind.RegistryKey or LeftoverKind.RegistryValue or LeftoverKind.StartupEntry or LeftoverKind.PathEntry;
 
     public override string ToString() => $"[{Kind}] {Path}";
 }
@@ -75,6 +79,11 @@ public sealed class LeftoverScanOptions
     public bool ScanShortcuts { get; set; } = true;
     /// <summary>Include low-confidence fuzzy matches.</summary>
     public bool IncludeLowConfidence { get; set; } = true;
+    /// <summary>
+    /// Search only what belongs to the signed-in user (their AppData and HKEY_CURRENT_USER). Used after a Windows app
+    /// was removed for this user only: other accounts may still have it, so machine-wide places are not touched.
+    /// </summary>
+    public bool UserScopeOnly { get; set; }
 }
 
 public sealed class CleanupResult
@@ -94,4 +103,8 @@ public sealed class CleanupResult
     /// <summary>.reg file holding everything that was deleted from the registry (null when nothing was).</summary>
     public string? RegistryBackupFile { get; set; }
     public List<(LeftoverItem Item, string Error)> Errors { get; } = new();
+    /// <summary>Items that are in use now: Windows deletes them at the next restart. Neither removed nor failed.</summary>
+    public List<LeftoverItem> ScheduledForRestart { get; } = new();
+    /// <summary>Vendor folders and registry keys that became empty when their last program item was removed, and were removed too.</summary>
+    public List<string> EmptyParentsRemoved { get; } = new();
 }

@@ -120,7 +120,7 @@
                     <TextBlock Text="{Binding RestorePointHint}" Style="{StaticResource Text.Caption}" Margin="26,2,0,8" />
                     <CheckBox IsChecked="{Binding QuietMode}" Content="Silent uninstall where the installer supports it (MSI, Inno Setup, NSIS…)" Margin="0,0,0,8" />
                     <CheckBox IsChecked="{Binding ScanLeftovers}" Content="Powerful Scan: search for leftover files, folders and registry entries afterwards" Margin="0,0,0,8" />
-                    <CheckBox IsChecked="{Binding AutoClean}" IsEnabled="{Binding ScanLeftovers}" Content="Remove only high-confidence leftovers automatically (force removals always require review)" Margin="26,0,0,8" />
+                    <CheckBox IsChecked="{Binding AutoClean}" IsEnabled="{Binding ScanLeftovers}" Content="Remove 'Safe' and 'Likely' leftovers automatically – 'Review' items are left (force removals always show the list)" Margin="26,0,0,8" />
                     <CheckBox IsChecked="{Binding SendToRecycleBin}" Content="Send leftover files to the Recycle Bin instead of deleting permanently (can be undone)" />
                     <Border Background="{DynamicResource Brush.Warning.Subtle}" CornerRadius="8" Padding="12,8" Margin="0,10,0,0" Visibility="{Binding RunningNowText, Converter={StaticResource BoolToVis}}">
                         <TextBlock Style="{StaticResource Text.Body}" TextWrapping="Wrap" Text="{Binding RunningNowText}" />
@@ -239,6 +239,8 @@
                         <Run Text="{Binding LeftoversRemoved, Mode=OneWay}" /><Run Text=" leftover item(s) removed ·" />
                     </TextBlock>
                     <TextBlock Text="{Binding CleanupSpaceText}" Style="{StaticResource Text.Caption}" TextWrapping="Wrap" MaxWidth="640" Margin="0,4,0,0" />
+                    <TextBlock Text="{Binding LeftForReviewText}" Style="{StaticResource Text.Caption}" TextWrapping="Wrap" MaxWidth="640" Margin="0,4,0,0"
+                               Visibility="{Binding LeftForReviewText, Converter={StaticResource BoolToVis}}" />
                 </StackPanel>
             </StackPanel>
 
@@ -276,7 +278,7 @@
                     </Grid>
                 </Border>
                 <Border Background="{DynamicResource Brush.Warning.Subtle}" CornerRadius="8" Padding="14,10" Margin="0,0,0,10" Visibility="{Binding RebootRecommended, Converter={StaticResource BoolToVis}}">
-                    <TextBlock Style="{StaticResource Text.Body}" Text="A restart is recommended to finish removing files that were in use." />
+                    <TextBlock Style="{StaticResource Text.Body}" Text="A restart is recommended: files that were in use are deleted by Windows when it restarts." />
                 </Border>
                 <Border Background="{DynamicResource Brush.Warning.Subtle}" CornerRadius="8" Padding="14,10" Margin="0,0,0,10" Visibility="{Binding ProgramsWithWarnings, Converter={StaticResource BoolToVis}}">
                     <TextBlock Style="{StaticResource Text.Body}">

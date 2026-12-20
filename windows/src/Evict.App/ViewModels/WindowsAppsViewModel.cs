@@ -198,6 +198,8 @@ public sealed partial class WindowsAppsViewModel : ObservableObject, IActivatabl
         _lastStatuses.Clear();
         OperationResultsText = "";
         var results = new List<string>();
+        var removed = new List<(AppxItemViewModel App, Guid HistoryId, DateTime Timestamp)>();
+        var withLeftovers = new List<RemovedWindowsApp>();
         int ok = 0, fail = 0;
         try
         {
@@ -223,13 +225,40 @@ public sealed partial class WindowsAppsViewModel : ObservableObject, IActivatabl
                 results.Add(t.Name + ": " + msg);
                 OperationResultsText = string.Join(Environment.NewLine, results);
                 if (success) ok++; else fail++;
-                _services.History.Add(new UninstallHistoryEntry
+                var entry = new UninstallHistoryEntry
                 {
                     ProgramName = t.Name, Publisher = t.Publisher, Version = t.Version, Method = UninstallMethod.Standard,
                     Succeeded = success, Notes = "Windows app: " + msg, InstallLocation = t.Info.InstallLocation,
-                });
+                };
+                _services.History.Add(entry);
+                // Frameworks are shared by other apps and keep no data of their own: nothing to search for.
+                if (success && !t.Info.IsFramework) removed.Add((t, entry.Id, entry.Timestamp));
             }
             StatusText = $"Removed {ok} app(s)" + (fail > 0 ? $", {fail} failed." : ".");
+
+            // Windows removed the app. What it left behind (data folders, settings keys) is searched now and shown for review.
+            bool everyAccount = allUsers && IsElevated;
+            foreach (var (app, historyId, timestamp) in removed)
+            {
+                StatusText = $"Searching for leftovers of {app.Name}…";
+                try
+                {
+                    var scan = await _services.Scanner.ScanAsync(LeftoverScanner.FingerprintForAppx(app.Info), WindowsAppScanOptions(everyAccount), null, CancellationToken.None);
+                    Log.Info($"Windows app {app.Info.PackageFullName}: {scan.Items.Count} leftover item(s) found.");
+                    if (scan.Items.Count == 0) continue;
+                    withLeftovers.Add(new RemovedWindowsApp(new InstalledProgram
+                    {
+                        Id = "appx:" + app.Info.PackageFullName, DisplayName = app.Name, KeyName = app.Info.PackageFullName, Scope = RegistryScope.User,
+                        RegistryPath = "", Publisher = app.Publisher, DisplayVersion = app.Info.Version,
+                    }, scan, historyId, timestamp));
+                }
+                catch (Exception ex)
+                {
+                    Log.Warn($"Leftover search for Windows app {app.Info.PackageFullName} failed: {ex.Message}");
+                    results.Add(app.Name + ": the leftover search did not finish – " + ex.Message);
+                    OperationResultsText = string.Join(Environment.NewLine, results);
+                }
+            }
         }
         finally
         {
@@ -237,7 +266,28 @@ public sealed partial class WindowsAppsViewModel : ObservableObject, IActivatabl
         }
         await RefreshAsync();
         StatusText = $"Completed {ok} app removal(s)" + (fail > 0 ? $", {fail} need attention - see Last removal results." : ".");
+        if (withLeftovers.Count > 0)
+        {
+            var wizard = UninstallWizardViewModel.ForRemovedWindowsApps(_services, withLeftovers);
+            var window = new Views.UninstallWizardWindow { DataContext = wizard, Owner = System.Windows.Application.Current.MainWindow };
+            window.ShowDialog();
+        }
+        else if (removed.Count > 0) StatusText += " No leftovers were found.";
     }
+
+    /// <summary>
+    /// Removed for every account (administrator): machine-wide places and all profiles are searched. Removed for this
+    /// account only: other accounts may still use the app, so only this user's AppData and registry are searched.
+    /// A Windows app registers no services, scheduled tasks or shortcuts that outlive it.
+    /// </summary>
+    private LeftoverScanOptions WindowsAppScanOptions(bool everyAccount) => new()
+    {
+        ScanAllUserProfiles = everyAccount && _services.Settings.Current.ScanAllUserProfiles,
+        UserScopeOnly = !everyAccount,
+        ScanServices = false,
+        ScanScheduledTasks = false,
+        ScanShortcuts = false,
+    };
 
     [RelayCommand]
     private void OpenInstallFolder(AppxItemViewModel? item) => Dialogs.OpenFolder((item ?? SelectedItem)?.Info.InstallLocation);

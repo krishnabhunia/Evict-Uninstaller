@@ -254,4 +254,18 @@ internal static class NativeMethods
     public static extern bool MoveFileExW(string lpExistingFileName, string? lpNewFileName, uint dwFlags);
 
     public const uint MOVEFILE_DELAY_UNTIL_REBOOT = 0x4;
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern IntPtr SendMessageTimeoutW(IntPtr hWnd, uint msg, IntPtr wParam, string lParam, uint flags, uint timeoutMs, out IntPtr result);
+
+    /// <summary>Tells running programs (Explorer, new terminals) that an environment variable changed. Best effort.</summary>
+    public static void BroadcastEnvironmentChange()
+    {
+        try
+        {
+            const uint WM_SETTINGCHANGE = 0x001A, SMTO_ABORTIFHUNG = 0x0002;
+            SendMessageTimeoutW(new IntPtr(0xFFFF), WM_SETTINGCHANGE, IntPtr.Zero, "Environment", SMTO_ABORTIFHUNG, 2000, out _);
+        }
+        catch { /* the registry value is already correct; a new sign-in picks it up */ }
+    }
 }
