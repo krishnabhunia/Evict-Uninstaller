@@ -596,7 +596,15 @@
                                 <DataGridTemplateColumn x:Name="HistoryProgram" Header="Program" Width="*" MinWidth="150">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate DataType="{x:Type vm:UpdateHistoryItemViewModel}">
-                                            <TextBlock Text="{Binding Name}" Style="{StaticResource Cell.Primary}" ToolTip="{Binding PackageId}"/>
+                                            <!-- The column stops at 300 px, so the hint gives the whole name above the package ID. -->
+                                            <TextBlock Text="{Binding Name}" Style="{StaticResource Cell.Primary}">
+                                                <TextBlock.ToolTip>
+                                                    <StackPanel>
+                                                        <TextBlock Text="{Binding Name}"/>
+                                                        <TextBlock Text="{Binding PackageId}"/>
+                                                    </StackPanel>
+                                                </TextBlock.ToolTip>
+                                            </TextBlock>
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>

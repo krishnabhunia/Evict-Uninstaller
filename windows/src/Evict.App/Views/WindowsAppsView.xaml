@@ -72,18 +72,20 @@
                         <DataGridTemplateColumn Header="App" Width="100*" MinWidth="220" MaxWidth="340" SortMemberPath="Name">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate DataType="{x:Type vm:AppxItemViewModel}">
-                                    <StackPanel Orientation="Horizontal">
-                                        <StackPanel>
-                                            <TextBlock Text="{Binding Name}" Style="{StaticResource Cell.Primary}" />
-                                            <TextBlock Text="{Binding PackageName}" Style="{StaticResource Cell.Secondary}" FontSize="11" />
-                                        </StackPanel>
-                                        <Border Style="{StaticResource Pill}" Background="{DynamicResource Brush.Warning.Subtle}" Margin="10,0,0,0" Visibility="{Binding IsBloat, Converter={StaticResource BoolToVis}}">
-                                            <TextBlock Text="Bloatware" Style="{StaticResource Pill.Text}" Foreground="{DynamicResource Brush.Warning}" />
-                                        </Border>
-                                        <Border Style="{StaticResource Pill}" Margin="10,0,0,0" Visibility="{Binding IsRemovable, Converter={StaticResource InvBoolToVis}}">
+                                    <!-- The tags are docked first (the last one in the file is nearest the name), so the two names get
+                                         the width that is left and end with "…" instead of pushing the tags out of the column. -->
+                                    <DockPanel HorizontalAlignment="Left">
+                                        <Border DockPanel.Dock="Right" Style="{StaticResource Pill}" Margin="10,0,0,0" Visibility="{Binding IsRemovable, Converter={StaticResource InvBoolToVis}}">
                                             <TextBlock Text="Non-removable" Style="{StaticResource Pill.Text}" />
                                         </Border>
-                                    </StackPanel>
+                                        <Border DockPanel.Dock="Right" Style="{StaticResource Pill}" Background="{DynamicResource Brush.Warning.Subtle}" Margin="10,0,0,0" Visibility="{Binding IsBloat, Converter={StaticResource BoolToVis}}">
+                                            <TextBlock Text="Bloatware" Style="{StaticResource Pill.Text}" Foreground="{DynamicResource Brush.Warning}" />
+                                        </Border>
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Name}" Style="{StaticResource Cell.Primary}" ToolTip="{Binding Name}" />
+                                            <TextBlock Text="{Binding PackageName}" Style="{StaticResource Cell.Secondary}" FontSize="11" ToolTip="{Binding PackageName}" />
+                                        </StackPanel>
+                                    </DockPanel>
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>

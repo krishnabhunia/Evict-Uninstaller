@@ -120,16 +120,18 @@
                                                 </Image>
                                             </Grid>
                                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                                <StackPanel Orientation="Horizontal">
-                                                    <TextBlock Text="{Binding Name}" Style="{StaticResource Cell.Primary}" ToolTip="{Binding Name}" MaxWidth="320" />
-                                                    <Border Style="{StaticResource Tag}" Background="{DynamicResource Brush.Warning.Subtle}" Visibility="{Binding IsBundleSuspect, Converter={StaticResource BoolToVis}}">
-                                                        <TextBlock Text="Bundleware" Style="{StaticResource Tag.Text}" Foreground="{DynamicResource Brush.Warning}" />
-                                                    </Border>
-                                                    <Border Style="{StaticResource Tag}" Background="{DynamicResource Brush.Danger.Subtle}" Visibility="{Binding HasUninstallIssue, Converter={StaticResource BoolToVis}}"
+                                                <!-- The tags are docked first (the last one in the file is nearest the name), so the name gets the
+                                                     width that is left and ends with "…" instead of pushing the tags out of the column. -->
+                                                <DockPanel HorizontalAlignment="Left">
+                                                    <Border DockPanel.Dock="Right" Style="{StaticResource Tag}" Background="{DynamicResource Brush.Danger.Subtle}" Visibility="{Binding HasUninstallIssue, Converter={StaticResource BoolToVis}}"
                                                             ToolTip="{Binding UninstallIssueText}">
                                                         <TextBlock Text="Problem" Style="{StaticResource Tag.Text}" Foreground="{DynamicResource Brush.Danger.Text}" />
                                                     </Border>
-                                                </StackPanel>
+                                                    <Border DockPanel.Dock="Right" Style="{StaticResource Tag}" Background="{DynamicResource Brush.Warning.Subtle}" Visibility="{Binding IsBundleSuspect, Converter={StaticResource BoolToVis}}">
+                                                        <TextBlock Text="Bundleware" Style="{StaticResource Tag.Text}" Foreground="{DynamicResource Brush.Warning}" />
+                                                    </Border>
+                                                    <TextBlock Text="{Binding Name}" Style="{StaticResource Cell.Primary}" ToolTip="{Binding Name}" />
+                                                </DockPanel>
                                                 <TextBlock Text="{Binding PublisherLine}" Style="{StaticResource Cell.Secondary}" FontSize="11.5" ToolTip="{Binding PublisherLine}" />
                                             </StackPanel>
                                             <TextBlock Grid.Column="2" Text="{Binding StatusGlyph}" FontSize="13" Margin="8,0,4,0" ToolTip="{Binding StatusTooltip}"

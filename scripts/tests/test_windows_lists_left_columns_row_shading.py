@@ -190,6 +190,33 @@ class ListColumnsAtTheLeftTests(unittest.TestCase):
         self.assertIn("double program = Math.Min(HistoryProgramNaturalWidth, flexible - versions);", behind)
         self.assertIn("HistoryTook.Width = 68 + Math.Max(0, flexible - program - versions);", behind)
 
+    def test_a_long_name_ends_with_dots_and_keeps_its_tags_in_the_narrower_column(self) -> None:
+        # A horizontal StackPanel gives its text endless width, so the text cannot end with "…" and pushes the tags
+        # out of the column. A left-aligned DockPanel docks the tags first and gives the name the width that is left.
+        cases = (("ProgramsView.xaml", 1, ["Problem", "Bundleware"], ["{Binding Name}"]),
+                 ("WindowsAppsView.xaml", 1, ["Non-removable", "Bloatware"], ["{Binding Name}", "{Binding PackageName}"]))
+        for view, index, tags, names in cases:
+            cell = grid_columns(view)[index]
+            dock = next(node for node in cell.iter(WPF + "DockPanel"))
+            self.assertEqual(dock.get("HorizontalAlignment"), "Left", view)
+            children = list(dock)
+            docked = [child for child in children if child.get(WPF + "DockPanel.Dock") or child.get("DockPanel.Dock")]
+            self.assertEqual([next(child.iter(WPF + "TextBlock")).get("Text") for child in docked], tags, view)
+            self.assertTrue(all((child.get("DockPanel.Dock") or child.get(WPF + "DockPanel.Dock")) == "Right" for child in docked), view)
+            # The name is the last child, so it fills what the tags leave.
+            texts = [children[-1]] if children[-1].tag == WPF + "TextBlock" else list(children[-1].iter(WPF + "TextBlock"))
+            self.assertEqual([text.get("Text") for text in texts], names, view)
+            for text in texts:
+                self.assertEqual(text.get("ToolTip"), text.get("Text"), view)  # the whole name on hover
+                self.assertIsNone(text.get("MaxWidth"), view)                  # a wider column shows more of the name
+            for panel in cell.iter(WPF + "StackPanel"):
+                if panel.get("Orientation") == "Horizontal":
+                    self.assertEqual([n.get("Text") for n in panel.iter(WPF + "TextBlock") if n.get("Text") in names], [], view)
+        # Updates, History: the hint gives the whole name above the package ID.
+        program = grid_columns("SoftwareUpdaterView.xaml", 1)[1]
+        hint = next(node for node in program.iter(WPF + "TextBlock.ToolTip"))
+        self.assertEqual([node.get("Text") for node in hint.iter(WPF + "TextBlock")], ["{Binding Name}", "{Binding PackageId}"])
+
     def test_browser_extensions_columns_already_sit_at_the_left(self) -> None:
         root = tree(VIEWS / "BrowserExtensionsView.xaml")
         widths = [node.get("Width") for node in root.iter(WPF + "GridViewColumn")]

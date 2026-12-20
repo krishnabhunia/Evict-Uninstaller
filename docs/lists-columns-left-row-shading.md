@@ -27,7 +27,7 @@ The column titles and the values were already left-aligned inside their columns;
 |---|---|---|
 | 1 | Wide window | The wide text column stops at its width; the last column holds the spare width, so the shading, the selection and a click reach the right edge of the list |
 | 2 | Narrow window, or the details panel open | The columns shrink as before, down to the same minimum widths; nothing is cut that was not cut before |
-| 3 | A name longer than its column | It ends with "…"; the full name shows on hover |
+| 3 | A name longer than its column | It ends with "…" and its tags (Bundleware, Problem, Bloatware, Non-removable) stay beside it; the full name shows on hover. In the History list the hint gives the name above the package ID |
 | 4 | Drag a column edge | The column becomes as wide as you drag it (the width limit is lifted on the first drag). The History list sets its widths again when the window is resized, as before |
 | 5 | Mouse over a row | A slightly stronger shade than before, because the old hover colour is almost the same as the row shade |
 | 6 | Selected row, ticked row | Unchanged colours; they win over the shading |
@@ -50,7 +50,7 @@ The other lists (Startup, Windows updates, System cleanup, Registry cleaner, Exc
 
 | SrNo. | Part | Files |
 |---|---|---|
-| 1 | Column widths | `windows/src/Evict.App/Views/ProgramsView.xaml`, `Views/WindowsAppsView.xaml`, `Views/SoftwareUpdaterView.xaml` (`MaxWidth` on the columns), `Views/SoftwareUpdaterView.xaml.cs` (`HistorySizeChanged`) |
+| 1 | Column widths | `windows/src/Evict.App/Views/ProgramsView.xaml`, `Views/WindowsAppsView.xaml`, `Views/SoftwareUpdaterView.xaml` (`MaxWidth` on the columns; the name cells dock their tags so the name can end with "…"), `Views/SoftwareUpdaterView.xaml.cs` (`HistorySizeChanged`) |
 | 2 | Width limit lifted on a drag | `Controls/ColumnCaps.cs` (`ColumnCaps.LiftOnDrag`), set in `DataGrid.Compact` and on the Available list |
 | 3 | Row shading | `Styles/DataGrid.xaml` → `DataGrid.Row.Compact`; `Views/SoftwareUpdaterView.xaml` → `Updates.Row`; `Styles/Controls.xaml` → `ListView.Striped` |
 | 4 | Colours | `Themes/Light.xaml`, `Themes/Dark.xaml` → `Brush.Row.Alt`, `Brush.Row.Hover.Strong` |
