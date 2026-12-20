@@ -53,6 +53,7 @@
     <SolidColorBrush x:Key="Brush.Row.Hover.Strong" Color="#E2EAF4" />
     <SolidColorBrush x:Key="Brush.Divider" Color="#E0E5EB" />
     <SolidColorBrush x:Key="Brush.Header.Background" Color="#EBF0F5" />
+    <SolidColorBrush x:Key="Brush.Header.Grip" Color="#74859A" />
 
     <SolidColorBrush x:Key="Brush.Nav.Selected" Color="#FFE9DD" />
     <SolidColorBrush x:Key="Brush.Nav.SelectedText" Color="#983310" />

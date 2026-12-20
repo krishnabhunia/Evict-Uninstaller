@@ -310,7 +310,7 @@
                               ColumnHeaderStyle="{StaticResource Updates.Header}" CellStyle="{StaticResource Updates.Cell}"
                               RowStyle="{StaticResource Updates.Row}" ColumnHeaderHeight="32" SelectionMode="Single"
                               AutomationProperties.Name="Available program updates" SizeChanged="GridSizeChanged" KeyDown="ProgramKeyDown"
-                              AlternationCount="2" controls:ColumnFit.Enabled="True">
+                              AlternationCount="2" controls:ColumnFit.Enabled="True" controls:HeaderGrip.Lines="True">
                         <DataGrid.Columns>
                             <DataGridTemplateColumn Width="38" MinWidth="38" MaxWidth="38" Header="Select" CanUserResize="False" CanUserSort="False">
                                 <DataGridTemplateColumn.HeaderTemplate>
@@ -579,7 +579,7 @@
 
                 <Border Style="{StaticResource Card}" Padding="0">
                     <Grid>
-                        <DataGrid x:Name="HistoryGrid" controls:ColumnFit.Enabled="True" controls:ColumnFit.Slack="12" Style="{StaticResource DataGrid.Flat}" ItemsSource="{Binding HistoryView}" ColumnHeaderHeight="32" ColumnHeaderStyle="{StaticResource Updates.Header}" CellStyle="{StaticResource Updates.Cell}" RowStyle="{StaticResource Updates.Row}" SelectedItem="{Binding SelectedHistoryItem, Mode=TwoWay}"
+                        <DataGrid x:Name="HistoryGrid" controls:ColumnFit.Enabled="True" controls:ColumnFit.Slack="12" controls:HeaderGrip.Lines="True" Style="{StaticResource DataGrid.Flat}" ItemsSource="{Binding HistoryView}" ColumnHeaderHeight="32" ColumnHeaderStyle="{StaticResource Updates.Header}" CellStyle="{StaticResource Updates.Cell}" RowStyle="{StaticResource Updates.Row}" SelectedItem="{Binding SelectedHistoryItem, Mode=TwoWay}"
                                   Visibility="{Binding HasHistoryRows, Converter={StaticResource BoolToVis}}" CanUserSortColumns="False" AlternationCount="2">
                             <DataGrid.GroupStyle>
                                 <GroupStyle>

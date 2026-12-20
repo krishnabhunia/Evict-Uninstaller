@@ -30,15 +30,16 @@
                                                   TextElement.Foreground="{TemplateBinding Foreground}" RecognizesAccessKey="True" />
                             </DockPanel>
                         </Border>
-                        <Thumb x:Name="PART_RightHeaderGripper" HorizontalAlignment="Right" Width="6" Cursor="SizeWE">
-                            <Thumb.Template>
-                                <ControlTemplate TargetType="Thumb">
-                                    <Border Background="Transparent" />
-                                </ControlTemplate>
-                            </Thumb.Template>
-                        </Thumb>
+                        <!-- Both sides of a column edge drag it: the end of this title, and the start of the next one. -->
+                        <Thumb x:Name="PART_LeftHeaderGripper" Style="{StaticResource Header.Grip.Left}" />
+                        <Thumb x:Name="PART_RightHeaderGripper" Style="{StaticResource Header.Grip.Right}" />
                     </Grid>
                     <ControlTemplate.Triggers>
+                        <!-- The empty header after the last column belongs to no column: it has no edge to drag. -->
+                        <Trigger Property="DisplayIndex" Value="-1">
+                            <Setter TargetName="PART_LeftHeaderGripper" Property="Visibility" Value="Collapsed" />
+                            <Setter TargetName="PART_RightHeaderGripper" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Brush.Control.Hover}" />
                         </Trigger>
@@ -158,6 +159,7 @@
         <Setter Property="ColumnHeaderHeight" Value="34" />
         <Setter Property="AlternationCount" Value="2" />
         <Setter Property="controls:ColumnFit.Enabled" Value="True" />
+        <Setter Property="controls:HeaderGrip.Lines" Value="True" />
     </Style>
 
     <Style x:Key="Cell.Secondary" TargetType="TextBlock">

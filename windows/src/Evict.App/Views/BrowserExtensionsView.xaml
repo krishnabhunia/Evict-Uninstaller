@@ -4,6 +4,7 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vm="clr-namespace:Evict.App.ViewModels"
+             xmlns:controls="clr-namespace:Evict.App.Controls"
              mc:Ignorable="d"
              d:DataContext="{d:DesignInstance Type=vm:BrowserExtensionsViewModel}">
 
@@ -62,6 +63,12 @@
                     <ListView.View>
                         <GridView ColumnHeaderContainerStyle="{StaticResource GridViewHeader}">
                             <GridViewColumn Width="40">
+                                <!-- No line after the checkbox column: lines mark the edges of the named columns. -->
+                                <GridViewColumn.HeaderContainerStyle>
+                                    <Style TargetType="GridViewColumnHeader" BasedOn="{StaticResource GridViewHeader}">
+                                        <Setter Property="controls:HeaderGrip.Lines" Value="False" />
+                                    </Style>
+                                </GridViewColumn.HeaderContainerStyle>
                                 <GridViewColumn.CellTemplate>
                                     <DataTemplate DataType="{x:Type vm:ExtensionItemViewModel}">
                                         <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanRemove}" />
