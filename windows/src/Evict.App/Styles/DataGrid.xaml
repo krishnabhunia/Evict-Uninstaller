@@ -1,5 +1,6 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:controls="clr-namespace:Evict.App.Controls">
 
     <ResourceDictionary.MergedDictionaries>
         <ResourceDictionary Source="Controls.xaml" />
@@ -137,11 +138,26 @@
     </Style>
     <Style x:Key="DataGrid.Row.Compact" TargetType="DataGridRow" BasedOn="{StaticResource DataGrid.Row}">
         <Setter Property="MinHeight" Value="44" />
+        <!-- Every second row is shaded (design LS1, option A). Hover and selected come after it so they still win;
+             hover uses the stronger shade because the usual one is too close to the row shade. -->
+        <Style.Triggers>
+            <Trigger Property="ItemsControl.AlternationIndex" Value="1">
+                <Setter Property="Background" Value="{DynamicResource Brush.Row.Alt}" />
+            </Trigger>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{DynamicResource Brush.Row.Hover.Strong}" />
+            </Trigger>
+            <Trigger Property="IsSelected" Value="True">
+                <Setter Property="Background" Value="{DynamicResource Brush.Row.Selected}" />
+            </Trigger>
+        </Style.Triggers>
     </Style>
     <Style x:Key="DataGrid.Compact" TargetType="DataGrid" BasedOn="{StaticResource DataGrid.Flat}">
         <Setter Property="ColumnHeaderStyle" Value="{StaticResource DataGrid.ColumnHeader.Compact}" />
         <Setter Property="RowStyle" Value="{StaticResource DataGrid.Row.Compact}" />
         <Setter Property="ColumnHeaderHeight" Value="34" />
+        <Setter Property="AlternationCount" Value="2" />
+        <Setter Property="controls:ColumnCaps.LiftOnDrag" Value="True" />
     </Style>
 
     <Style x:Key="Cell.Secondary" TargetType="TextBlock">

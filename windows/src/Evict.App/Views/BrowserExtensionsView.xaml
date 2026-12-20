@@ -34,7 +34,7 @@
 
         <Border Grid.Row="2" Style="{StaticResource Card}" Padding="0" Margin="0,8,0,0">
             <Grid>
-                <ListView Style="{StaticResource ListView.Flat}" ItemsSource="{Binding View}" SelectedItem="{Binding SelectedItem, Mode=TwoWay}" ContextMenu="{StaticResource RowMenu}">
+                <ListView Style="{StaticResource ListView.Striped}" ItemsSource="{Binding View}" SelectedItem="{Binding SelectedItem, Mode=TwoWay}" ContextMenu="{StaticResource RowMenu}">
                     <ListView.GroupStyle>
                         <GroupStyle>
                             <GroupStyle.ContainerStyle>

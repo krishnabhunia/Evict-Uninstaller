@@ -68,7 +68,8 @@
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
-                        <DataGridTemplateColumn Header="App" Width="*" MinWidth="220" SortMemberPath="Name">
+                        <!-- Columns sit together at the left (design LS1, option A): App stops at 340 px, Status takes the spare width. -->
+                        <DataGridTemplateColumn Header="App" Width="100*" MinWidth="220" MaxWidth="340" SortMemberPath="Name">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate DataType="{x:Type vm:AppxItemViewModel}">
                                     <StackPanel Orientation="Horizontal">
@@ -106,7 +107,7 @@
                                 <DataTemplate DataType="{x:Type vm:AppxItemViewModel}"><TextBlock Text="{Binding SizeText}" Style="{StaticResource Cell.Primary}" HorizontalAlignment="Right" /></DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
-                        <DataGridTemplateColumn Header="Status" Width="200" SortMemberPath="Status">
+                        <DataGridTemplateColumn Header="Status" Width="*" MinWidth="200" SortMemberPath="Status">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate DataType="{x:Type vm:AppxItemViewModel}"><TextBlock Text="{Binding Status}" Style="{StaticResource Cell.Secondary}" ToolTip="{Binding Status}" /></DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>

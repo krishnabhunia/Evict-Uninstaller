@@ -72,6 +72,17 @@
         <Style x:Key="Updates.Row" TargetType="DataGridRow" BasedOn="{StaticResource DataGrid.Row}">
             <Setter Property="MinHeight" Value="0"/>
             <Style.Triggers>
+                <!-- Every second row is shaded (design LS1, option A). The triggers after it still win; hover and the
+                     current row use the stronger shade because the usual one is too close to the row shade. -->
+                <Trigger Property="ItemsControl.AlternationIndex" Value="1">
+                    <Setter Property="Background" Value="{DynamicResource Brush.Row.Alt}"/>
+                </Trigger>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource Brush.Row.Hover.Strong}"/>
+                </Trigger>
+                <Trigger Property="IsSelected" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource Brush.Row.Selected}"/>
+                </Trigger>
                 <DataTrigger Binding="{Binding IsSelected}" Value="True">
                     <Setter Property="Background" Value="{DynamicResource Brush.Row.Selected}"/>
                 </DataTrigger>
@@ -80,7 +91,7 @@
                         <Condition Binding="{Binding IsSelected}" Value="False"/>
                         <Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource Self}}" Value="True"/>
                     </MultiDataTrigger.Conditions>
-                    <Setter Property="Background" Value="{DynamicResource Brush.Row.Hover}"/>
+                    <Setter Property="Background" Value="{DynamicResource Brush.Row.Hover.Strong}"/>
                 </MultiDataTrigger>
             </Style.Triggers>
         </Style>
@@ -298,7 +309,8 @@
                     <DataGrid x:Name="ProgramsGrid" Tag="Collapsed" Style="{StaticResource DataGrid.Flat}" ItemsSource="{Binding AvailableView}"
                               ColumnHeaderStyle="{StaticResource Updates.Header}" CellStyle="{StaticResource Updates.Cell}"
                               RowStyle="{StaticResource Updates.Row}" ColumnHeaderHeight="32" SelectionMode="Single"
-                              AutomationProperties.Name="Available program updates" SizeChanged="GridSizeChanged" KeyDown="ProgramKeyDown">
+                              AutomationProperties.Name="Available program updates" SizeChanged="GridSizeChanged" KeyDown="ProgramKeyDown"
+                              AlternationCount="2" controls:ColumnCaps.LiftOnDrag="True">
                         <DataGrid.Columns>
                             <DataGridTemplateColumn Width="38" MinWidth="38" MaxWidth="38" Header="Select" CanUserResize="False" CanUserSort="False">
                                 <DataGridTemplateColumn.HeaderTemplate>
@@ -315,7 +327,9 @@
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTemplateColumn Header="Program" Width="24*" MinWidth="145" SortMemberPath="Name">
+                            <!-- Columns sit together at the left (design LS1, option A): each column stops at the width its values need
+                                 and Status takes the spare width. Below those widths the columns still share the window as before. -->
+                            <DataGridTemplateColumn Header="Program" Width="24*" MinWidth="145" MaxWidth="300" SortMemberPath="Name">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <DockPanel ToolTip="{Binding Id}">
@@ -332,12 +346,12 @@
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTemplateColumn x:Name="PackageIdColumn" Header="Package ID" Width="19*" MinWidth="130" SortMemberPath="Id">
+                            <DataGridTemplateColumn x:Name="PackageIdColumn" Header="Package ID" Width="19*" MinWidth="130" MaxWidth="230" SortMemberPath="Id">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate><TextBlock Text="{Binding Id}" ToolTip="{Binding Id}" Style="{StaticResource Cell.Secondary}" FontSize="12"/></DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTemplateColumn Header="Installed" Width="14*" MinWidth="96" SortMemberPath="Installed">
+                            <DataGridTemplateColumn Header="Installed" Width="14*" MinWidth="96" MaxWidth="120" SortMemberPath="Installed">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <DockPanel>
@@ -349,13 +363,13 @@
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTemplateColumn Header="Available" Width="14*" MinWidth="96" SortMemberPath="Available">
+                            <DataGridTemplateColumn Header="Available" Width="14*" MinWidth="96" MaxWidth="120" SortMemberPath="Available">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate><TextBlock Text="{Binding Available}" ToolTip="{Binding Available}" Style="{StaticResource Cell.Primary}"
                                                              FontWeight="SemiBold" Foreground="{DynamicResource Brush.Success}"/></DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTemplateColumn Header="Source" Width="14*" MinWidth="93" SortMemberPath="SourceLabel">
+                            <DataGridTemplateColumn Header="Source" Width="14*" MinWidth="93" MaxWidth="100" SortMemberPath="SourceLabel">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <DockPanel ToolTip="{Binding SourceLabel}">
@@ -565,7 +579,7 @@
                 <Border Style="{StaticResource Card}" Padding="0">
                     <Grid>
                         <DataGrid x:Name="HistoryGrid" SizeChanged="HistorySizeChanged" Style="{StaticResource DataGrid.Flat}" ItemsSource="{Binding HistoryView}" ColumnHeaderHeight="32" ColumnHeaderStyle="{StaticResource Updates.Header}" CellStyle="{StaticResource Updates.Cell}" RowStyle="{StaticResource Updates.Row}" SelectedItem="{Binding SelectedHistoryItem, Mode=TwoWay}"
-                                  Visibility="{Binding HasHistoryRows, Converter={StaticResource BoolToVis}}" CanUserSortColumns="False">
+                                  Visibility="{Binding HasHistoryRows, Converter={StaticResource BoolToVis}}" CanUserSortColumns="False" AlternationCount="2">
                             <DataGrid.GroupStyle>
                                 <GroupStyle>
                                     <GroupStyle.HeaderTemplate>
@@ -596,7 +610,7 @@
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
-                                <DataGridTemplateColumn Header="Took" Width="68" MinWidth="68">
+                                <DataGridTemplateColumn x:Name="HistoryTook" Header="Took" Width="68" MinWidth="68">
                                     <DataGridTemplateColumn.CellTemplate><DataTemplate DataType="{x:Type vm:UpdateHistoryItemViewModel}"><TextBlock Text="{Binding Took}" Style="{StaticResource Cell.Secondary}" /></DataTemplate></DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
                             </DataGrid.Columns>

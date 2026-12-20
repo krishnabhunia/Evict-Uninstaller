@@ -92,7 +92,9 @@
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
 
-                            <DataGridTemplateColumn Header="Name" Width="*" MinWidth="220" SortMemberPath="Name">
+                            <!-- Columns sit together at the left (design LS1, option A): Name stops at 360 px and the last
+                                 column takes the spare width. 100* against * gives Name the room first on a narrow window. -->
+                            <DataGridTemplateColumn Header="Name" Width="100*" MinWidth="220" MaxWidth="360" SortMemberPath="Name">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate DataType="{x:Type vm:ProgramItemViewModel}">
                                         <Grid>
@@ -188,11 +190,12 @@
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <!-- 124 px: the whole word "Uninstall" with its padding (104 px cut the last letter). -->
-                            <DataGridTemplateColumn Width="124" MinWidth="124" CanUserResize="False" CanUserSort="False">
+                            <!-- At least 124 px: the whole word "Uninstall" with its padding (104 px cut the last letter).
+                                 The button sits right after "Last used"; the rest of the column is the spare width of the list. -->
+                            <DataGridTemplateColumn Width="*" MinWidth="124" CanUserResize="False" CanUserSort="False">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate DataType="{x:Type vm:ProgramItemViewModel}">
-                                        <Button Style="{StaticResource Button.DangerText}" Content="Uninstall" HorizontalAlignment="Right" Margin="0,0,8,0"
+                                        <Button Style="{StaticResource Button.DangerText}" Content="Uninstall" HorizontalAlignment="Left" Margin="0,0,8,0"
                                                 Command="{Binding DataContext.UninstallOneCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
                                                 AutomationProperties.Name="{Binding Name, StringFormat=Uninstall {0}}" />
                                     </DataTemplate>
