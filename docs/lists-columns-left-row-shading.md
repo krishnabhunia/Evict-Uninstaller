@@ -1,4 +1,4 @@
-# Lists: columns at the left, shaded rows (Evict 4.8.0)
+# Lists: columns at the left, shaded rows (Evict 4.8.0, column drag fixed in 4.8.1)
 
 Approved design canvas: <https://claude.ai/artifact/HCA8B153g6Wsyx8bKG1cq9> (LS1, option A). Windows only.
 
@@ -25,10 +25,10 @@ The column titles and the values were already left-aligned inside their columns;
 
 | SrNo. | Case | Result |
 |---|---|---|
-| 1 | Wide window | The wide text column stops at its width; the last column holds the spare width, so the shading, the selection and a click reach the right edge of the list |
+| 1 | Wide window | The wide text column has its own width; the last column holds the spare width, so the shading, the selection and a click reach the right edge of the list |
 | 2 | Narrow window, or the details panel open | The columns shrink as before, down to the same minimum widths; nothing is cut that was not cut before |
 | 3 | A name longer than its column | It ends with "…" and its tags (Bundleware, Problem, Bloatware, Non-removable) stay beside it; the full name shows on hover. In the History list the hint gives the name above the package ID |
-| 4 | Drag a column edge | The column becomes as wide as you drag it (the width limit is lifted on the first drag). The History list sets its widths again when the window is resized, as before |
+| 4 | Drag a column edge | That one column becomes wider or narrower and the columns after it move along; no other column changes its width. The last column gives up its spare width first, and when the columns are wider than the list, the list scrolls sideways. After a drag the list keeps your widths until the page is opened again (4.8.1) |
 | 5 | Mouse over a row | A slightly stronger shade than before, because the old hover colour is almost the same as the row shade |
 | 6 | Selected row, ticked row | Unchanged colours; they win over the shading |
 | 7 | Lists with groups (Browser extensions, History) | The shading starts again in each group |
@@ -42,6 +42,10 @@ The column titles and the values were already left-aligned inside their columns;
 
 Every text colour used in the lists keeps a contrast of at least 4.5 : 1 on the shaded row and on the mouse-over shade, in both themes (checked by the tests).
 
+## Why 4.8.0 could not be dragged (fixed in 4.8.1)
+
+4.8.0 kept the columns at the left with WPF "star" widths (a column that takes a share of the spare width) and a width limit on the name column. With a star column in a list, WPF does not simply widen the column you drag: it takes the width from the columns to its right, and only from columns that can be resized themselves. The last column of Programs cannot be resized, so "Last used" could not be widened at all, and a wider Name squeezed Size, Installed and Last used. 4.8.1 uses plain pixel widths on these four lists and sets the two special columns in code (`ColumnFit`): the wide text column shrinks only when the list is too narrow, and the last column takes what is left.
+
 ## Not changed
 
 The other lists (Startup, Windows updates, System cleanup, Registry cleaner, Excluded updates, the Info tables, leftover review) keep their columns and plain rows.
@@ -50,11 +54,11 @@ The other lists (Startup, Windows updates, System cleanup, Registry cleaner, Exc
 
 | SrNo. | Part | Files |
 |---|---|---|
-| 1 | Column widths | `windows/src/Evict.App/Views/ProgramsView.xaml`, `Views/WindowsAppsView.xaml`, `Views/SoftwareUpdaterView.xaml` (`MaxWidth` on the columns; the name cells dock their tags so the name can end with "…"), `Views/SoftwareUpdaterView.xaml.cs` (`HistorySizeChanged`) |
-| 2 | Width limit lifted on a drag | `Controls/ColumnCaps.cs` (`ColumnCaps.LiftOnDrag`), set in `DataGrid.Compact` and on the Available list |
+| 1 | Column widths | `windows/src/Evict.App/Views/ProgramsView.xaml`, `Views/WindowsAppsView.xaml`, `Views/SoftwareUpdaterView.xaml` (plain pixel widths; the name cells dock their tags so the name can end with "…") |
+| 2 | Widths and dragging | `Controls/ColumnFit.cs` (`ColumnFit.Enabled` on the list, `ColumnFit.Role="Shrink"` or `"Fill"` on a column), set in `DataGrid.Compact` and on the two Updates lists; the width rules are in `windows/src/Evict.Core/Util/ColumnWidths.cs` |
 | 3 | Row shading | `Styles/DataGrid.xaml` → `DataGrid.Row.Compact`; `Views/SoftwareUpdaterView.xaml` → `Updates.Row`; `Styles/Controls.xaml` → `ListView.Striped` |
 | 4 | Colours | `Themes/Light.xaml`, `Themes/Dark.xaml` → `Brush.Row.Alt`, `Brush.Row.Hover.Strong` |
-| 5 | Tests | `scripts/tests/test_windows_lists_left_columns_row_shading.py` |
+| 5 | Tests | `scripts/tests/test_windows_lists_left_columns_row_shading.py`, `windows/tests/Evict.Core.Tests/ColumnWidthsTests.cs` |
 
 ## Not verified
 

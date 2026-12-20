@@ -1,8 +1,10 @@
 """WPF UI contracts for the lists: columns packed to the left, every second row shaded (design LS1, option A).
 
 Programs, Store apps, Browser extensions and the two Updates lists (Available, History). The wide text column
-stops at the width its values need, the next columns follow straight after it, and the last column takes the
-spare width. These are source-level checks; GitHub Actions additionally builds and tests the native app.
+has the width its values need, the next columns follow straight after it, and the last column takes the spare
+width. Every width is a plain pixel width, so each column edge can be dragged with the mouse; the width rules
+themselves are unit-tested in windows/tests/Evict.Core.Tests/ColumnWidthsTests.cs.
+These are source-level checks; GitHub Actions additionally builds and tests the native app.
 """
 from __future__ import annotations
 
@@ -17,7 +19,7 @@ APP = ROOT / "windows" / "src" / "Evict.App"
 VIEWS = APP / "Views"
 WPF = "{http://schemas.microsoft.com/winfx/2006/xaml/presentation}"
 X = "{http://schemas.microsoft.com/winfx/2006/xaml}"
-INF = float("inf")
+FIT = "{clr-namespace:Evict.App.Controls}"
 
 
 def read(path: Path) -> str:
@@ -42,56 +44,14 @@ def grid_columns(view: str, index: int = 0) -> list[ET.Element]:
 
 
 def column(node: ET.Element) -> dict:
-    """A column as WPF sees it: fixed pixels, or a star weight with its limits (the WPF default minimum is 20)."""
-    width = node.get("Width")
-    star = width.endswith("*")
+    """A list column: its pixel width, its minimum (the WPF default is 20) and what ColumnFit does with it."""
     return {
         "header": node.get("Header", ""),
-        "star": star,
-        "value": float(width[:-1] or 1) if star else float(width),
+        "width": float(node.get("Width")),  # fails on a star width: these lists have none
         "min": float(node.get("MinWidth", 20)),
-        "max": float(node.get("MaxWidth", INF)),
+        "role": node.get(FIT + "ColumnFit.Role", "Fixed"),
+        "resizable": node.get("CanUserResize", "True") == "True",
     }
-
-
-def layout(columns: list[dict], available: float) -> list[float]:
-    """Column widths for a list of the given width, following WPF's DataGridColumnCollection.ComputeStarColumnWidths."""
-    widths = [c["value"] if not c["star"] else 0.0 for c in columns]
-    space = available - sum(widths)
-    unresolved = [i for i, c in enumerate(columns) if c["star"]]
-    space = max(space, sum(columns[i]["min"] for i in unresolved))
-    space = min(space, sum(columns[i]["max"] for i in unresolved))
-    factors = sum(columns[i]["value"] for i in unresolved)
-    partial: list[int] = []
-    while unresolved:
-        for i in list(unresolved):
-            if columns[i]["min"] > space * columns[i]["value"] / factors + 1e-9:
-                space = max(0.0, space - columns[i]["min"])
-                factors -= columns[i]["value"]
-                unresolved.remove(i)
-                partial.append(i)
-        again = False
-        for i in list(unresolved):
-            if columns[i]["max"] < space * columns[i]["value"] / factors - 1e-9:
-                again = True
-                unresolved.remove(i)
-                space -= columns[i]["max"]
-                factors -= columns[i]["value"]
-                widths[i] = columns[i]["max"]
-                break
-        if again:
-            for i in partial:
-                unresolved.append(i)
-                space += columns[i]["min"]
-                factors += columns[i]["value"]
-            partial = []
-            continue
-        for i in partial:
-            widths[i] = columns[i]["min"]
-        for i in unresolved:
-            widths[i] = space * columns[i]["value"] / factors
-        break
-    return widths
 
 
 def luminance(colour: str) -> float:
@@ -126,69 +86,94 @@ SHADED = [
 
 
 class ListColumnsAtTheLeftTests(unittest.TestCase):
-    def test_programs_name_stops_at_360_and_the_other_columns_follow_it(self) -> None:
+    def shape(self, columns: list[dict]) -> list[tuple]:
+        return [(c["header"], c["width"], c["min"], c["role"]) for c in columns]
+
+    def one_fill_at_the_end(self, columns: list[dict], after: int = 0) -> None:
+        """One column takes the spare width; it is not dragged itself, every other text column is."""
+        fills = [c for c in columns if c["role"] == "Fill"]
+        self.assertEqual(len(fills), 1)
+        self.assertIs(columns[len(columns) - 1 - after], fills[0])
+        self.assertFalse(fills[0]["resizable"])
+        self.assertEqual(fills[0]["width"], fills[0]["min"])
+        for c in columns:
+            if c["role"] == "Shrink":
+                self.assertTrue(c["resizable"], c["header"])
+                self.assertGreater(c["width"], c["min"], c["header"])
+
+    def test_programs_name_is_360_and_the_other_columns_follow_it(self) -> None:
         nodes = grid_columns("ProgramsView.xaml")
         columns = [column(node) for node in nodes]
-        self.assertEqual([c["header"] for c in columns], ["", "Name", "Size", "Installed", "Last used", ""])
-        name, last = columns[1], columns[-1]
-        self.assertEqual((name["star"], name["min"], name["max"]), (True, 220, 360))
-        self.assertEqual([(c["star"], c["value"]) for c in columns[2:5]], [(False, 120), (False, 110), (False, 110)])
+        self.assertEqual(self.shape(columns), [
+            ("", 44, 20, "Fixed"), ("Name", 360, 220, "Shrink"), ("Size", 120, 20, "Fixed"),
+            ("Installed", 110, 20, "Fixed"), ("Last used", 110, 20, "Fixed"), ("", 124, 124, "Fill")])
+        self.one_fill_at_the_end(columns)
         # The last column takes the spare width; its button sits at the left, right after "Last used".
-        self.assertEqual((last["star"], last["min"], last["max"]), (True, 124, INF))
-        self.assertGreater(name["value"], last["value"])
         button = next(node for node in nodes[-1].iter(WPF + "Button"))
         self.assertEqual((button.get("Content"), button.get("HorizontalAlignment")), ("Uninstall", "Left"))
 
-        wide = layout(columns, 1310)
-        self.assertEqual(wide[:5], [44, 360, 120, 110, 110])
-        self.assertAlmostEqual(sum(wide), 1310)
-        # With the details panel open the list is about 960 px wide: still 360 px for the name.
-        self.assertEqual(layout(columns, 960)[1], 360)
-        # A narrow list gives the room to Name first, then falls back to the minimum widths.
-        self.assertEqual(layout(columns, 800)[1:], [292, 120, 110, 110, 124])
-        self.assertEqual(layout(columns, 600)[1:], [220, 120, 110, 110, 124])
-
-    def test_store_apps_app_stops_at_340_and_status_takes_the_spare_width(self) -> None:
+    def test_store_apps_app_is_340_and_status_takes_the_spare_width(self) -> None:
         columns = [column(node) for node in grid_columns("WindowsAppsView.xaml")]
-        self.assertEqual([c["header"] for c in columns], ["", "App", "Publisher", "Version", "Type", "Size", "Status"])
-        app, status = columns[1], columns[-1]
-        self.assertEqual((app["star"], app["min"], app["max"]), (True, 220, 340))
-        self.assertEqual([(c["star"], c["value"]) for c in columns[2:6]], [(False, 180), (False, 120), (False, 90), (False, 90)])
-        self.assertEqual((status["star"], status["min"], status["max"]), (True, 200, INF))
-        self.assertGreater(app["value"], status["value"])
-        wide = layout(columns, 1310)
-        self.assertEqual(wide[:6], [44, 340, 180, 120, 90, 90])
-        self.assertAlmostEqual(wide[6], 1310 - 864)
-        self.assertEqual(layout(columns, 900)[1:], [220, 180, 120, 90, 90, 200])
+        self.assertEqual(self.shape(columns), [
+            ("", 44, 20, "Fixed"), ("App", 340, 220, "Shrink"), ("Publisher", 180, 20, "Fixed"), ("Version", 120, 20, "Fixed"),
+            ("Type", 90, 20, "Fixed"), ("Size", 90, 20, "Fixed"), ("Status", 200, 200, "Fill")])
+        self.one_fill_at_the_end(columns)
 
-    def test_updates_available_columns_stop_at_their_values_and_status_takes_the_spare_width(self) -> None:
+    def test_updates_available_columns_have_the_width_of_their_values(self) -> None:
         columns = [column(node) for node in grid_columns("SoftwareUpdaterView.xaml", 0)]
-        self.assertEqual([c["header"] for c in columns],
-                         ["Select", "Program", "Package ID", "Installed", "Available", "Source", "Status", ""])
-        caps = {c["header"]: c["max"] for c in columns[1:7]}
-        self.assertEqual(caps, {"Program": 300, "Package ID": 230, "Installed": 120, "Available": 120, "Source": 100, "Status": INF})
-        # The shares and minimum widths of the narrow-window layout are unchanged.
-        self.assertEqual([(c["value"], c["min"]) for c in columns[1:7]],
-                         [(24, 145), (19, 130), (14, 96), (14, 96), (14, 93), (17, 117)])
-        wide = layout(columns, 1310)
-        self.assertEqual(wide[:6], [38, 300, 230, 120, 120, 100])
-        self.assertAlmostEqual(wide[6], 364)
-        narrow = layout(columns, 760)
-        self.assertAlmostEqual(sum(narrow), 760)
-        self.assertTrue(all(width <= c["max"] + 1e-9 and width >= c["min"] - 1e-9 for width, c in zip(narrow, columns) if c["star"]))
-
-    def test_updates_history_columns_stop_at_their_values_and_took_takes_the_spare_width(self) -> None:
-        nodes = grid_columns("SoftwareUpdaterView.xaml", 1)
-        self.assertEqual([node.get("Header") for node in nodes], ["When", "Program", "Version", "Result", "Took"])
-        self.assertEqual(nodes[-1].get(X + "Name"), "HistoryTook")
-        # This list sets its flexible widths in code (group headers keep a stale extent with star columns).
-        self.assertFalse(any(node.get("Width") == "*" and node.get(X + "Name") is None for node in nodes))
+        self.assertEqual(self.shape(columns), [
+            ("Select", 38, 38, "Fixed"), ("Program", 300, 145, "Shrink"), ("Package ID", 230, 130, "Shrink"),
+            ("Installed", 120, 96, "Shrink"), ("Available", 120, 96, "Shrink"), ("Source", 100, 93, "Shrink"),
+            ("Status", 117, 117, "Fill"), ("", 38, 38, "Fixed")])
+        self.one_fill_at_the_end(columns, after=1)
         behind = read(VIEWS / "SoftwareUpdaterView.xaml.cs")
-        self.assertIn("private const double HistoryProgramNaturalWidth = 300;", behind)
-        self.assertIn("private const double HistoryVersionsNaturalWidth = 260;", behind)
-        self.assertIn("double versions = Math.Min(HistoryVersionsNaturalWidth, Math.Floor(flexible * .51));", behind)
-        self.assertIn("double program = Math.Min(HistoryProgramNaturalWidth, flexible - versions);", behind)
-        self.assertIn("HistoryTook.Width = 68 + Math.Max(0, flexible - program - versions);", behind)
+        # Showing or hiding Package ID fits the columns again.
+        self.assertIn("private void RefitProgramColumns() => ColumnFit.Refit(ProgramsGrid);", behind)
+        self.assertRegex(behind, r"PackageIdColumn\.Visibility = packageId;\s*RefitProgramColumns\(\);")
+
+    def test_updates_history_columns_have_the_width_of_their_values(self) -> None:
+        nodes = grid_columns("SoftwareUpdaterView.xaml", 1)
+        columns = [column(node) for node in nodes]
+        self.assertEqual(self.shape(columns), [
+            ("When", 70, 70, "Fixed"), ("Program", 300, 150, "Shrink"), ("Version", 260, 155, "Shrink"),
+            ("Result", 154, 154, "Fixed"), ("Took", 68, 68, "Fill")])
+        self.one_fill_at_the_end(columns)
+        grid = [node for node in tree(VIEWS / "SoftwareUpdaterView.xaml").iter(WPF + "DataGrid")][1]
+        self.assertEqual(grid.get(FIT + "ColumnFit.Slack"), "12")  # the room this list always kept for its group headers
+        # One rule for all four lists: the widths are no longer worked out in this view's own code.
+        self.assertNotIn("HistorySizeChanged", read(VIEWS / "SoftwareUpdaterView.xaml") + read(VIEWS / "SoftwareUpdaterView.xaml.cs"))
+
+    def test_every_column_edge_can_be_dragged_with_the_mouse(self) -> None:
+        # A star column makes WPF take the width for a dragged column from its neighbours, or refuse the drag
+        # (4.8.0). So the four lists have pixel widths only, and ColumnFit gives the Fill column what is left.
+        for view, index in (("ProgramsView.xaml", 0), ("WindowsAppsView.xaml", 0), ("SoftwareUpdaterView.xaml", 0), ("SoftwareUpdaterView.xaml", 1)):
+            for node in grid_columns(view, index):
+                self.assertNotIn("*", node.get("Width"), f"{view}: {node.get('Header')}")
+                self.assertNotEqual(node.get("Width"), "Auto", view)
+                if node.get("MaxWidth") is not None:
+                    self.assertEqual(node.get("MaxWidth"), node.get("Width"), view)  # only the 38 px button columns
+        styles = tree(APP / "Styles" / "DataGrid.xaml")
+        self.assertEqual(setter(keyed(styles, "DataGrid.Compact"), "controls:ColumnFit.Enabled"), "True")
+        for grid in tree(VIEWS / "SoftwareUpdaterView.xaml").iter(WPF + "DataGrid"):
+            self.assertEqual(grid.get(FIT + "ColumnFit.Enabled"), "True", grid.get(X + "Name"))
+
+        source = read(APP / "Controls" / "ColumnFit.cs")
+        for event in ("DragStarted", "DragDelta", "DragCompleted"):
+            self.assertIn(f"grid.AddHandler(Thumb.{event}Event, {event}, handledEventsToo: true);", source)
+        self.assertIn("Thumb { TemplatedParent: DataGridColumnHeader { Column: not null } }", source)
+        # A drag marks the list, and from then on only the Fill column is set: the user's widths stay.
+        self.assertIn("if (IsColumnGrip(e)) ((DataGrid)sender).SetValue(UserSizedProperty, true);", source)
+        self.assertIn("var shrink = userSized ? new List<DataGridColumn>()", source)
+        self.assertIn("ColumnWidths.Shrink(", source)
+        self.assertIn("ColumnWidths.Fill(viewport, others, fillMinimum)", source)
+        # Pixel widths only: the helper never sets a star or automatic width.
+        self.assertIn("column.Width = new DataGridLength(width);", source)
+        self.assertNotIn("DataGridLengthUnitType", source)
+        self.assertFalse((APP / "Controls" / "ColumnCaps.cs").exists())
+        for path in list(APP.rglob("*.xaml")) + list(APP.rglob("*.cs")):
+            if "bin" in path.parts or "obj" in path.parts:
+                continue
+            self.assertNotIn("ColumnCaps", read(path), path.name)
 
     def test_a_long_name_ends_with_dots_and_keeps_its_tags_in_the_narrower_column(self) -> None:
         # A horizontal StackPanel gives its text endless width, so the text cannot end with "…" and pushes the tags
@@ -221,18 +206,6 @@ class ListColumnsAtTheLeftTests(unittest.TestCase):
         root = tree(VIEWS / "BrowserExtensionsView.xaml")
         widths = [node.get("Width") for node in root.iter(WPF + "GridViewColumn")]
         self.assertEqual(widths, ["40", "340", "100", "80", "100", "110", "80", "220"])
-
-    def test_a_drag_of_a_column_edge_lifts_the_width_limit(self) -> None:
-        source = read(APP / "Controls" / "ColumnCaps.cs")
-        self.assertIn('RegisterAttached(\n        "LiftOnDrag", typeof(bool), typeof(ColumnCaps)', source)
-        self.assertIn("grid.AddHandler(Thumb.DragStartedEvent, DragStarted, handledEventsToo: true);", source)
-        self.assertIn("Thumb { TemplatedParent: DataGridColumnHeader { Column: { } column } }", source)
-        # Fixed width first, then no limit: a star column without a limit would jump to the full width.
-        self.assertRegex(source, r"column\.Width = new DataGridLength\(column\.ActualWidth\);\s*column\.MaxWidth = double\.PositiveInfinity;")
-        styles = tree(APP / "Styles" / "DataGrid.xaml")
-        self.assertEqual(setter(keyed(styles, "DataGrid.Compact"), "controls:ColumnCaps.LiftOnDrag"), "True")
-        available = [node for node in tree(VIEWS / "SoftwareUpdaterView.xaml").iter(WPF + "DataGrid")][0]
-        self.assertEqual(available.get("{clr-namespace:Evict.App.Controls}ColumnCaps.LiftOnDrag"), "True")
 
 
 class ListRowShadingTests(unittest.TestCase):
@@ -276,7 +249,7 @@ class ListRowShadingTests(unittest.TestCase):
         styles = tree(APP / "Styles" / "DataGrid.xaml")
         plain = [("IsMouseOver", "True", "{DynamicResource Brush.Row.Hover}"), ("IsSelected", "True", "{DynamicResource Brush.Row.Selected}")]
         self.assertEqual(trigger_list(keyed(styles, "DataGrid.Row")), plain)
-        self.assertIsNone(setter(keyed(styles, "DataGrid.Flat"), "controls:ColumnCaps.LiftOnDrag"))
+        self.assertIsNone(setter(keyed(styles, "DataGrid.Flat"), "controls:ColumnFit.Enabled"))
         controls = tree(APP / "Styles" / "Controls.xaml")
         for key in ("ListView.Flat", "ListView.Rows"):
             style = keyed(controls, key)

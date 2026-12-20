@@ -2,7 +2,7 @@ using System.Collections.Specialized;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
-using System.Windows.Threading;
+using Evict.App.Controls;
 using Evict.App.ViewModels;
 
 namespace Evict.App.Views;
@@ -35,36 +35,11 @@ public partial class SoftwareUpdaterView : UserControl
         if (e.WidthChanged) RefitProgramColumns();
     }
 
-    // WPF otherwise keeps the last measured width of a hidden star column and
-    // squeezes the checkboxes after shrinking a wide window. Retain manual widths.
-    private DispatcherOperation? _pendingRefit;
-    private void RefitProgramColumns()
-    {
-        if (_pendingRefit?.Status == DispatcherOperationStatus.Pending) return;
-        _pendingRefit = Dispatcher.InvokeAsync(() =>
-        {
-            foreach (var column in ProgramsGrid.Columns.Where(c => c.Width.IsStar))
-                column.Width = new DataGridLength(column.Width.Value, DataGridLengthUnitType.Star);
-        }, DispatcherPriority.Loaded);
-    }
-
-    // Group headers can retain their previous extent when the window shrinks.
-    // Give both flexible columns a finite share of the actual remaining viewport.
-    private const double HistoryProgramNaturalWidth = 300;
-    private const double HistoryVersionsNaturalWidth = 260;
-
-    private void HistorySizeChanged(object sender, SizeChangedEventArgs e)
-    {
-        if (!e.WidthChanged) return;
-        double flexible = Math.Max(305, e.NewSize.Width - 70 - 154 - 68 - SystemParameters.VerticalScrollBarWidth - 12);
-        // Columns sit together at the left (design LS1, option A): Program and Version stop at the width their
-        // values need, and the last column (Took) takes the spare width so a click anywhere on a row still counts.
-        double versions = Math.Min(HistoryVersionsNaturalWidth, Math.Floor(flexible * .51));
-        double program = Math.Min(HistoryProgramNaturalWidth, flexible - versions);
-        HistoryProgram.Width = program;
-        HistoryVersions.Width = versions;
-        HistoryTook.Width = 68 + Math.Max(0, flexible - program - versions);
-    }
+    // Both lists have plain pixel column widths that Controls/ColumnFit sets (design LS1): the columns sit together
+    // at the left, the last text column takes the spare width, and every column edge can be dragged with the mouse.
+    // No star widths: WPF kept the last width of a hidden star column and squeezed the checkboxes, group headers
+    // kept a stale extent, and a drag took its width from the neighbours. Fit again when Package ID is shown or hidden.
+    private void RefitProgramColumns() => ColumnFit.Refit(ProgramsGrid);
 
     private void ViewChanged(object sender, RoutedEventArgs e)
     {
@@ -85,7 +60,12 @@ public partial class SoftwareUpdaterView : UserControl
         SearchBoxHost.HorizontalAlignment = width >= 970 ? HorizontalAlignment.Right : HorizontalAlignment.Stretch;
         SearchBoxHost.Width = width >= 970 ? 268 : double.NaN;
 
-        PackageIdColumn.Visibility = Show(ShowIds.IsChecked == true && ProgramsGrid.ActualWidth >= 930);
+        Visibility packageId = Show(ShowIds.IsChecked == true && ProgramsGrid.ActualWidth >= 930);
+        if (PackageIdColumn.Visibility != packageId)
+        {
+            PackageIdColumn.Visibility = packageId;
+            RefitProgramColumns();
+        }
         ProgramsGrid.Tag = Show(ProgramsGrid.ActualWidth >= 840);
         Grid.SetColumn(HistoryDetails, ActualWidth >= 1060 ? 1 : 0);
         // Keep the approved 17-row layout where possible. Reserve the header and

@@ -310,7 +310,7 @@
                               ColumnHeaderStyle="{StaticResource Updates.Header}" CellStyle="{StaticResource Updates.Cell}"
                               RowStyle="{StaticResource Updates.Row}" ColumnHeaderHeight="32" SelectionMode="Single"
                               AutomationProperties.Name="Available program updates" SizeChanged="GridSizeChanged" KeyDown="ProgramKeyDown"
-                              AlternationCount="2" controls:ColumnCaps.LiftOnDrag="True">
+                              AlternationCount="2" controls:ColumnFit.Enabled="True">
                         <DataGrid.Columns>
                             <DataGridTemplateColumn Width="38" MinWidth="38" MaxWidth="38" Header="Select" CanUserResize="False" CanUserSort="False">
                                 <DataGridTemplateColumn.HeaderTemplate>
@@ -327,9 +327,10 @@
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <!-- Columns sit together at the left (design LS1, option A): each column stops at the width its values need
-                                 and Status takes the spare width. Below those widths the columns still share the window as before. -->
-                            <DataGridTemplateColumn Header="Program" Width="24*" MinWidth="145" MaxWidth="300" SortMemberPath="Name">
+                            <!-- Columns sit together at the left (design LS1, option A) with plain pixel widths, so every column edge can
+                                 be dragged: each column has the width its values need (less on a narrow list) and Status takes
+                                 the spare width. Controls/ColumnFit sets them; no star widths here, they block or squeeze a drag. -->
+                            <DataGridTemplateColumn Header="Program" Width="300" MinWidth="145" controls:ColumnFit.Role="Shrink" SortMemberPath="Name">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <DockPanel ToolTip="{Binding Id}">
@@ -346,12 +347,12 @@
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTemplateColumn x:Name="PackageIdColumn" Header="Package ID" Width="19*" MinWidth="130" MaxWidth="230" SortMemberPath="Id">
+                            <DataGridTemplateColumn x:Name="PackageIdColumn" Header="Package ID" Width="230" MinWidth="130" controls:ColumnFit.Role="Shrink" SortMemberPath="Id">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate><TextBlock Text="{Binding Id}" ToolTip="{Binding Id}" Style="{StaticResource Cell.Secondary}" FontSize="12"/></DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTemplateColumn Header="Installed" Width="14*" MinWidth="96" MaxWidth="120" SortMemberPath="Installed">
+                            <DataGridTemplateColumn Header="Installed" Width="120" MinWidth="96" controls:ColumnFit.Role="Shrink" SortMemberPath="Installed">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <DockPanel>
@@ -363,13 +364,13 @@
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTemplateColumn Header="Available" Width="14*" MinWidth="96" MaxWidth="120" SortMemberPath="Available">
+                            <DataGridTemplateColumn Header="Available" Width="120" MinWidth="96" controls:ColumnFit.Role="Shrink" SortMemberPath="Available">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate><TextBlock Text="{Binding Available}" ToolTip="{Binding Available}" Style="{StaticResource Cell.Primary}"
                                                              FontWeight="SemiBold" Foreground="{DynamicResource Brush.Success}"/></DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTemplateColumn Header="Source" Width="14*" MinWidth="93" MaxWidth="100" SortMemberPath="SourceLabel">
+                            <DataGridTemplateColumn Header="Source" Width="100" MinWidth="93" controls:ColumnFit.Role="Shrink" SortMemberPath="SourceLabel">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <DockPanel ToolTip="{Binding SourceLabel}">
@@ -391,7 +392,7 @@
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTemplateColumn Header="Status" Width="17*" MinWidth="117" SortMemberPath="StatusLabel">
+                            <DataGridTemplateColumn Header="Status" Width="117" MinWidth="117" controls:ColumnFit.Role="Fill" CanUserResize="False" SortMemberPath="StatusLabel">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <DockPanel ToolTip="{Binding Status}">
@@ -578,7 +579,7 @@
 
                 <Border Style="{StaticResource Card}" Padding="0">
                     <Grid>
-                        <DataGrid x:Name="HistoryGrid" SizeChanged="HistorySizeChanged" Style="{StaticResource DataGrid.Flat}" ItemsSource="{Binding HistoryView}" ColumnHeaderHeight="32" ColumnHeaderStyle="{StaticResource Updates.Header}" CellStyle="{StaticResource Updates.Cell}" RowStyle="{StaticResource Updates.Row}" SelectedItem="{Binding SelectedHistoryItem, Mode=TwoWay}"
+                        <DataGrid x:Name="HistoryGrid" controls:ColumnFit.Enabled="True" controls:ColumnFit.Slack="12" Style="{StaticResource DataGrid.Flat}" ItemsSource="{Binding HistoryView}" ColumnHeaderHeight="32" ColumnHeaderStyle="{StaticResource Updates.Header}" CellStyle="{StaticResource Updates.Cell}" RowStyle="{StaticResource Updates.Row}" SelectedItem="{Binding SelectedHistoryItem, Mode=TwoWay}"
                                   Visibility="{Binding HasHistoryRows, Converter={StaticResource BoolToVis}}" CanUserSortColumns="False" AlternationCount="2">
                             <DataGrid.GroupStyle>
                                 <GroupStyle>
@@ -593,7 +594,7 @@
                                 <DataGridTemplateColumn Header="When" Width="70" MinWidth="70">
                                     <DataGridTemplateColumn.CellTemplate><DataTemplate DataType="{x:Type vm:UpdateHistoryItemViewModel}"><TextBlock Text="{Binding Time}" Style="{StaticResource Cell.Secondary}" /></DataTemplate></DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
-                                <DataGridTemplateColumn x:Name="HistoryProgram" Header="Program" Width="*" MinWidth="150">
+                                <DataGridTemplateColumn x:Name="HistoryProgram" Header="Program" Width="300" MinWidth="150" controls:ColumnFit.Role="Shrink">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate DataType="{x:Type vm:UpdateHistoryItemViewModel}">
                                             <!-- The column stops at 300 px, so the hint gives the whole name above the package ID. -->
@@ -608,7 +609,7 @@
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
-                                <DataGridTemplateColumn x:Name="HistoryVersions" Header="Version" Width="1.1*" MinWidth="155">
+                                <DataGridTemplateColumn x:Name="HistoryVersions" Header="Version" Width="260" MinWidth="155" controls:ColumnFit.Role="Shrink">
                                     <DataGridTemplateColumn.CellTemplate><DataTemplate DataType="{x:Type vm:UpdateHistoryItemViewModel}"><TextBlock Text="{Binding VersionChange}" Style="{StaticResource Cell.Secondary}" ToolTip="{Binding VersionChange}" /></DataTemplate></DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
                                 <DataGridTemplateColumn Header="Result" Width="154" MinWidth="154">
@@ -618,7 +619,7 @@
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
-                                <DataGridTemplateColumn x:Name="HistoryTook" Header="Took" Width="68" MinWidth="68">
+                                <DataGridTemplateColumn x:Name="HistoryTook" Header="Took" Width="68" MinWidth="68" controls:ColumnFit.Role="Fill" CanUserResize="False">
                                     <DataGridTemplateColumn.CellTemplate><DataTemplate DataType="{x:Type vm:UpdateHistoryItemViewModel}"><TextBlock Text="{Binding Took}" Style="{StaticResource Cell.Secondary}" /></DataTemplate></DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
                             </DataGrid.Columns>

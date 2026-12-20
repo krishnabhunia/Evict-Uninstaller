@@ -4,6 +4,7 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vm="clr-namespace:Evict.App.ViewModels"
+             xmlns:controls="clr-namespace:Evict.App.Controls"
              mc:Ignorable="d"
              d:DataContext="{d:DesignInstance Type=vm:WindowsAppsViewModel}">
 
@@ -68,8 +69,9 @@
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
-                        <!-- Columns sit together at the left (design LS1, option A): App stops at 340 px, Status takes the spare width. -->
-                        <DataGridTemplateColumn Header="App" Width="100*" MinWidth="220" MaxWidth="340" SortMemberPath="Name">
+                        <!-- Columns sit together at the left (design LS1, option A) with plain pixel widths, so every column edge
+                             can be dragged: App is 340 px (less on a narrow list), Status takes the spare width (Controls/ColumnFit). -->
+                        <DataGridTemplateColumn Header="App" Width="340" MinWidth="220" controls:ColumnFit.Role="Shrink" SortMemberPath="Name">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate DataType="{x:Type vm:AppxItemViewModel}">
                                     <!-- The tags are docked first (the last one in the file is nearest the name), so the two names get
@@ -109,7 +111,7 @@
                                 <DataTemplate DataType="{x:Type vm:AppxItemViewModel}"><TextBlock Text="{Binding SizeText}" Style="{StaticResource Cell.Primary}" HorizontalAlignment="Right" /></DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
-                        <DataGridTemplateColumn Header="Status" Width="*" MinWidth="200" SortMemberPath="Status">
+                        <DataGridTemplateColumn Header="Status" Width="200" MinWidth="200" controls:ColumnFit.Role="Fill" CanUserResize="False" SortMemberPath="Status">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate DataType="{x:Type vm:AppxItemViewModel}"><TextBlock Text="{Binding Status}" Style="{StaticResource Cell.Secondary}" ToolTip="{Binding Status}" /></DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
