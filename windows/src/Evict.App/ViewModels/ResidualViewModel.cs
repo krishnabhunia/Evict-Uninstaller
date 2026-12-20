@@ -97,13 +97,15 @@ public sealed partial class ResidualViewModel : ObservableObject
         OnPropertyChanged(nameof(BytesReclaimedText));
         OnPropertyChanged(nameof(CleanupSpaceText));
         foreach (var (item, error) in result.Errors) Errors.Add($"{item.Path}: {error}");
+        // In use right now: not removed yet, not failed. The list says so, as it did when this was reported as an error.
+        foreach (var line in result.ScheduledLines) Errors.Add(line);
         AnythingChanged = true;
         _services.History.Add(new UninstallHistoryEntry
         {
             ProgramName = "Residual Cleaner", Method = UninstallMethod.Force, Succeeded = result.Failed == 0,
             LeftoversFound = Review.TotalCount, LeftoversRemoved = result.Removed, BytesReclaimed = result.BytesReclaimed,
             BytesRemoved = result.BytesRemoved,
-            Notes = $"Removed leftovers of previously uninstalled programs ({items.Count} selected)",
+            Notes = $"Removed leftovers of previously uninstalled programs ({items.Count} selected)" + (result.ScheduledNote.Length > 0 ? "." + result.ScheduledNote : ""),
         });
         Step = ResidualStep.Done;
     }

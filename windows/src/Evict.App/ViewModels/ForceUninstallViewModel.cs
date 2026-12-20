@@ -140,6 +140,7 @@ public sealed partial class ForceUninstallViewModel : ObservableObject
         Step = ForceStep.Cleaning;
         Progress = 0;
         Errors.Clear();
+        _scheduledForRestart.Clear();
         Removed = 0;
         Failed = 0;
         BytesReclaimed = 0;
@@ -196,7 +197,7 @@ public sealed partial class ForceUninstallViewModel : ObservableObject
             BytesReclaimed = BytesReclaimed,
             BytesRemoved = BytesRemoved,
             InstallLocation = UseProgram ? SelectedProgram?.InstallLocation : TargetPath,
-            Notes = "Force uninstall",
+            Notes = "Force uninstall" + (_scheduledForRestart.Count > 0 ? $". {_scheduledForRestart.Count} item(s) in use are deleted at the next restart." : ""),
         });
     }
 
@@ -214,8 +215,19 @@ public sealed partial class ForceUninstallViewModel : ObservableObject
         OnPropertyChanged(nameof(BytesReclaimedText));
         OnPropertyChanged(nameof(CleanupSpaceText));
         foreach (var (item, error) in result.Errors) Errors.Add($"{item.Path}: {error}");
+        // In use right now: Windows deletes these at the next restart. They are listed with what was not removed and kept for History.
+        foreach (var item in result.ScheduledForRestart) _scheduledForRestart[item.Path] = $"{item.Path}: in use – Windows deletes it at the next restart.";
+        ShowScheduledForRestart();
         AnythingChanged = true;
         return result;
+    }
+
+    /// <summary>Items waiting for the restart, by path. A retry clears the list of problems; these lines are put back after it.</summary>
+    private readonly Dictionary<string, string> _scheduledForRestart = new(StringComparer.OrdinalIgnoreCase);
+
+    private void ShowScheduledForRestart()
+    {
+        foreach (var line in _scheduledForRestart.Values.Where(l => !Errors.Contains(l))) Errors.Add(line);
     }
 
     /// <summary>Some items could not be removed: retry them (ending the program's processes first), undo everything, or keep it.</summary>

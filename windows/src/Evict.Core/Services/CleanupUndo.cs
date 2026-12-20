@@ -14,16 +14,18 @@ public sealed class CleanupUndo
     private readonly List<(string File, List<LeftoverItem> Items)> _backups = new();
     private readonly Func<IEnumerable<string>, DateTime, Task<RecycleBinService.RestoreResult>> _restoreFiles;
     private readonly Func<string, Task<(bool Ok, string Message)>> _restoreRegistry;
+    private readonly Action _environmentChanged;
     private DateTime _startedUtc;
 
     public CleanupUndo() : this((paths, started) => Task.Run(() => RecycleBinService.Restore(paths, started)),
         file => RegistryBackupService.RestoreAsync(file)) { }
 
     internal CleanupUndo(Func<IEnumerable<string>, DateTime, Task<RecycleBinService.RestoreResult>> restoreFiles,
-        Func<string, Task<(bool Ok, string Message)>> restoreRegistry)
+        Func<string, Task<(bool Ok, string Message)>> restoreRegistry, Action? environmentChanged = null)
     {
         _restoreFiles = restoreFiles;
         _restoreRegistry = restoreRegistry;
+        _environmentChanged = environmentChanged ?? Interop.NativeMethods.BroadcastEnvironmentChange;
     }
 
     public string? RegistryBackupFile => _backups.Count > 0 ? _backups[0].File : null;
@@ -88,6 +90,8 @@ public sealed class CleanupUndo
             lines.Add(regOk ? "Registry entries restored from the backup." : "Registry: " + message);
             ok &= regOk;
             if (!regOk) break; // keep the older snapshots until the newer one can be restored
+            // PATH is back as it was: tell running programs, as the removal did, or Explorer keeps handing out the shortened one.
+            if (backup.Items.Any(i => i.Kind == LeftoverKind.PathEntry)) _environmentChanged();
             registryRestored.AddRange(backup.Items);
             _backups.Remove(backup);
         }

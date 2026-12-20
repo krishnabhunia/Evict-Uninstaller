@@ -29,6 +29,9 @@ public sealed class ProgramFingerprint
     /// <summary>Normalized name keys used for folder / registry key matching, most specific first.</summary>
     public List<Util.CandidateKey> NameKeys { get; init; } = new();
     public string? PublisherToken { get; init; }
+
+    /// <summary>Windows (Store) apps: the package family name, e.g. "Vendor.App_8wekyb3d8bbwe". Its data folders and settings keys carry this exact name.</summary>
+    public string? PackageFamilyName { get; init; }
 }
 
 public sealed class UninstallRunResult

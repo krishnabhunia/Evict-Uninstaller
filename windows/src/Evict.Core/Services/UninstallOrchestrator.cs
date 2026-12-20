@@ -106,6 +106,13 @@ public sealed class UninstallOrchestrator
     public static bool CanAutoClean(UninstallJob job) =>
         job.Program.HasUninstaller && !job.ForceRemoval && job.Outcome == UninstallOutcome.Succeeded;
 
+    /// <summary>
+    /// The items automatic mode removes without showing the list: "Safe" and "Likely" ones that can be put back
+    /// (see <see cref="LeftoverPlaces.AutoRemovable"/>). Everything else stays where it is.
+    /// </summary>
+    public static List<LeftoverItem> AutoCleanItems(IEnumerable<LeftoverItem> items, bool sendToRecycleBin) =>
+        items.Where(i => LeftoverPlaces.AutoRemovable(i, sendToRecycleBin)).ToList();
+
     /// <summary>Conservative completion check after force cleanup. Unreadable or unknown installation state is not success.</summary>
     public static bool VerifyForcedRemoval(UninstallJob job, bool cleanupChanged)
     {

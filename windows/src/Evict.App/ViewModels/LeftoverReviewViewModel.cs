@@ -31,6 +31,7 @@ public sealed partial class LeftoverItemViewModel : ObservableObject
         LeftoverKind.StartupEntry => "Startup entry",
         LeftoverKind.Service => "Service",
         LeftoverKind.ScheduledTask => "Scheduled task",
+        LeftoverKind.PathEntry => "PATH entry",
         _ => Item.Kind.ToString(),
     };
     public string KindGlyph => Item.Kind switch
@@ -38,7 +39,7 @@ public sealed partial class LeftoverItemViewModel : ObservableObject
         LeftoverKind.Folder => "",
         LeftoverKind.File => "",
         LeftoverKind.Shortcut => "",
-        LeftoverKind.RegistryKey or LeftoverKind.RegistryValue => "",
+        LeftoverKind.RegistryKey or LeftoverKind.RegistryValue or LeftoverKind.PathEntry => "",
         LeftoverKind.StartupEntry => "",
         LeftoverKind.Service => "",
         LeftoverKind.ScheduledTask => "",

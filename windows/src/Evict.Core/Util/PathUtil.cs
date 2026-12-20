@@ -225,8 +225,9 @@ public static class PathUtil
             var usersRoot = ParentPath(profile);
             if (usersRoot != null && IsUnder(p, usersRoot) && Depth(p) - Depth(usersRoot) <= 3)
             {
-                // C:\Users\X (depth 2), C:\Users\X\AppData (3), C:\Users\X\AppData\Local (4) ⇒ protected
-                return true;
+                // C:\Users\X (depth 2), C:\Users\X\AppData (3), C:\Users\X\AppData\Local (4) ⇒ protected.
+                // One exception: C:\Users\X\.name, a program's own settings folder (never .ssh and other shared stores).
+                return !(Depth(p) - Depth(usersRoot) == 2 && LeftoverPlaces.IsDotFolderName(leaf));
             }
         }
         return false;
