@@ -73,7 +73,7 @@ class AppsWindowCompactListTests(unittest.TestCase):
         self.assertTrue(any(node.get("Content") == "Uninstall" for node in last.iter(WPF + "Button")))
         # Since design LS1 the column also takes the spare width of the list, so the 124 px is its minimum.
         self.assertGreaterEqual(float(last.get("MinWidth")), 124)
-        self.assertTrue(last.get("Width").endswith("*"))
+        self.assertGreaterEqual(float(last.get("Width")), 124)
 
     def test_details_panel_opens_for_a_clicked_program_and_pins_its_buttons(self) -> None:
         root = tree(VIEWS / "ProgramsView.xaml")

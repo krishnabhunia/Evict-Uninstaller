@@ -157,7 +157,7 @@
         <Setter Property="RowStyle" Value="{StaticResource DataGrid.Row.Compact}" />
         <Setter Property="ColumnHeaderHeight" Value="34" />
         <Setter Property="AlternationCount" Value="2" />
-        <Setter Property="controls:ColumnCaps.LiftOnDrag" Value="True" />
+        <Setter Property="controls:ColumnFit.Enabled" Value="True" />
     </Style>
 
     <Style x:Key="Cell.Secondary" TargetType="TextBlock">
