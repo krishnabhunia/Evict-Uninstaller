@@ -1,5 +1,21 @@
 # Changelog
 
+## 4.8.0 — 2026-12-20
+
+<!-- Evict automatic release; base: win-v4.7.1 -->
+
+- Claude : Feature: lists keep their columns together at the left and shade every second row (LS1 A, #61) — 4.8.0
+- In Programs the Size, Installed, Last used and Uninstall columns now follow the program name instead of sitting at the right edge of the list. The Name column stops at 360 px.
+- In Store apps the columns follow the app name, which stops at 340 px, and Status takes the spare width.
+- In Updates, the Available and History lists keep each column as wide as its values need, so the columns sit together at the left; Status takes the spare width.
+- Every second row is shaded in Programs, Store apps, Browser extensions and the two Updates lists, in the light and the dark theme, so a row is easier to follow.
+- A row under the mouse has a slightly stronger shade on these lists, because the old one was almost the same as the row shade. Selected and ticked rows keep their colours.
+- A long name ends with "…" and shows in full on hover, and you can drag a column edge to make that column as wide as you like.
+- On a narrow window, or with the details panel open, the columns shrink as before, down to the same minimum widths.
+- The other lists (Startup, Windows updates, System cleanup, Registry cleaner, Excluded updates, the Info tables, leftover review) keep their columns and plain rows. They were not in the approved design.
+- Browser extensions keeps its columns: they already sat at the left.
+- The Mac app is not changed.
+
 ## 4.7.1 — 2026-12-20
 
 <!-- Evict automatic release; base: win-v4.7.0 -->
