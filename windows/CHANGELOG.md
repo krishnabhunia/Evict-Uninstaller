@@ -1,5 +1,24 @@
 # Changelog
 
+## 4.8.1 — 2026-12-20
+
+<!-- Evict automatic release; base: win-v4.8.0 -->
+
+- Claude : Fix: list columns can be dragged wider with the mouse again (LS1 A, #63) — 4.8.1
+- You can drag a column edge with the mouse again in Programs, Store apps and the two Updates lists, to make that column wider or narrower.
+- A drag changes only the column you drag: the columns after it move along and no other column is squeezed.
+- The last column gives up its spare width first, and when the columns become wider than the list, the list scrolls sideways.
+- After you drag a column, the list keeps your widths while the page stays open, also when the window is resized.
+- Without a drag everything looks as in 4.8.0: the same column widths at the left, and the same shrinking on a narrow window.
+- Column widths in the four lists — Star widths with a `MaxWidth`
+- Wide text column (Name, App, Program …) — Star width with a limit
+- Last column (Uninstall, Status, Took) — Star width
+- After a drag — The limit was lifted for that column
+- Updates, History — Its own width code in the view
+- Browser extensions: its columns could already be dragged (it is a different kind of list).
+- Column widths are not saved when the page is closed; a page opens with the default widths.
+- The Mac app is not changed.
+
 ## 4.8.0 — 2026-12-20
 
 <!-- Evict automatic release; base: win-v4.7.1 -->
