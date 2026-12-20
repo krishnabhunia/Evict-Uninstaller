@@ -150,8 +150,17 @@ class WindowsAppsTests(unittest.TestCase):
         self.wizard = read(APP / "ViewModels" / "UninstallWizardViewModel.cs")
 
     def test_search_runs_only_after_a_successful_removal(self) -> None:
-        self.assertIn("if (success && !t.Info.IsFramework) removed.Add(", self.apps)
+        self.assertIn("if (appRemoved && !t.Info.IsFramework) removed.Add(", self.apps)
+        # A failed removal of the provisioned copy must not hide the leftovers of an app that is already gone.
+        loop = self.apps[self.apps.index("(success, msg) = await _services.Appx.RemoveAsync("):self.apps.index("RemoveProvisionedAsync(")]
+        self.assertIn("appRemoved = success;", loop)
         self.assertIn("LeftoverScanner.FingerprintForAppx(app.Info)", self.apps)
+
+    def test_history_row_keeps_a_failed_step_of_the_removal(self) -> None:
+        factory = self.wizard[self.wizard.index("public static UninstallWizardViewModel ForRemovedWindowsApps"):self.wizard.index("private bool _leftoversOnly;")]
+        self.assertIn("app.FullySucceeded ? JobStatus.Completed : JobStatus.CompletedWithWarnings", factory)
+        self.assertIn('$"Windows app: {app.Note} Found', factory)
+        self.assertIn("removed.Add((t, entry.Id, entry.Timestamp, msg, success));", self.apps)
 
     def test_one_account_removal_searches_one_account(self) -> None:
         self.assertIn("bool everyAccount = allUsers && IsElevated;", self.apps)
@@ -167,7 +176,7 @@ class WindowsAppsTests(unittest.TestCase):
         scanner = read(CORE / "Services" / "LeftoverScanner.cs")
         fingerprint = scanner[scanner.index("public static ProgramFingerprint FingerprintForAppx"):scanner.index("/// <summary>Fingerprint for Force Uninstall of an arbitrary folder")]
         self.assertNotIn("InstallLocation", fingerprint)
-        program = self.apps[self.apps.index("withLeftovers.Add(new RemovedWindowsApp(new InstalledProgram"):self.apps.index("}, scan, historyId, timestamp));")]
+        program = self.apps[self.apps.index("withLeftovers.Add(new RemovedWindowsApp(new InstalledProgram"):self.apps.index("}, scan, historyId, timestamp, note, fullySucceeded));")]
         self.assertNotIn("InstallLocation", program)
 
 

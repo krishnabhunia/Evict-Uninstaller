@@ -198,7 +198,7 @@ public sealed partial class WindowsAppsViewModel : ObservableObject, IActivatabl
         _lastStatuses.Clear();
         OperationResultsText = "";
         var results = new List<string>();
-        var removed = new List<(AppxItemViewModel App, Guid HistoryId, DateTime Timestamp)>();
+        var removed = new List<(AppxItemViewModel App, Guid HistoryId, DateTime Timestamp, string Note, bool FullySucceeded)>();
         var withLeftovers = new List<RemovedWindowsApp>();
         int ok = 0, fail = 0;
         try
@@ -208,10 +208,13 @@ public sealed partial class WindowsAppsViewModel : ObservableObject, IActivatabl
                 StatusText = $"Removing {t.Name}…";
                 t.Status = "Removing…";
                 bool success;
+                // The app itself is gone, whatever the optional removal of its provisioned copy does afterwards.
+                bool appRemoved = false;
                 string msg;
                 try
                 {
                     (success, msg) = await _services.Appx.RemoveAsync(t.Info, allUsers, CancellationToken.None);
+                    appRemoved = success;
                     if (success && removeProvisioned && !t.Info.IsFramework)
                     {
                         var (provisionedOk, pmsg) = await _services.Appx.RemoveProvisionedAsync(t.Info, CancellationToken.None);
@@ -232,13 +235,13 @@ public sealed partial class WindowsAppsViewModel : ObservableObject, IActivatabl
                 };
                 _services.History.Add(entry);
                 // Frameworks are shared by other apps and keep no data of their own: nothing to search for.
-                if (success && !t.Info.IsFramework) removed.Add((t, entry.Id, entry.Timestamp));
+                if (appRemoved && !t.Info.IsFramework) removed.Add((t, entry.Id, entry.Timestamp, msg, success));
             }
             StatusText = $"Removed {ok} app(s)" + (fail > 0 ? $", {fail} failed." : ".");
 
             // Windows removed the app. What it left behind (data folders, settings keys) is searched now and shown for review.
             bool everyAccount = allUsers && IsElevated;
-            foreach (var (app, historyId, timestamp) in removed)
+            foreach (var (app, historyId, timestamp, note, fullySucceeded) in removed)
             {
                 StatusText = $"Searching for leftovers of {app.Name}…";
                 try
@@ -250,7 +253,7 @@ public sealed partial class WindowsAppsViewModel : ObservableObject, IActivatabl
                     {
                         Id = "appx:" + app.Info.PackageFullName, DisplayName = app.Name, KeyName = app.Info.PackageFullName, Scope = RegistryScope.User,
                         RegistryPath = "", Publisher = app.Publisher, DisplayVersion = app.Info.Version,
-                    }, scan, historyId, timestamp));
+                    }, scan, historyId, timestamp, note, fullySucceeded));
                 }
                 catch (Exception ex)
                 {

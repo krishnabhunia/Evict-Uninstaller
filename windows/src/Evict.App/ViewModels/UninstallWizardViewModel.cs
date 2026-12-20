@@ -61,8 +61,11 @@ public sealed partial class UninstallJobViewModel : ObservableObject
     }
 }
 
-/// <summary>A Windows (Store) app Windows has removed, the leftovers found for it, and its History row.</summary>
-public sealed record RemovedWindowsApp(InstalledProgram Program, LeftoverScanResult Scan, Guid HistoryId, DateTime Timestamp);
+/// <summary>
+/// A Windows (Store) app Windows has removed, the leftovers found for it, and its History row. <paramref name="Note"/> is
+/// what the removal reported; <paramref name="FullySucceeded"/> is false when a later step failed (its provisioned copy stayed).
+/// </summary>
+public sealed record RemovedWindowsApp(InstalledProgram Program, LeftoverScanResult Scan, Guid HistoryId, DateTime Timestamp, string Note, bool FullySucceeded);
 
 public sealed partial class UninstallWizardViewModel : ObservableObject
 {
@@ -95,8 +98,9 @@ public sealed partial class UninstallWizardViewModel : ObservableObject
         {
             jvm.Job.Outcome = UninstallOutcome.Succeeded;
             jvm.Job.Scan = app.Scan;
-            jvm.Job.Status = JobStatus.Completed;
-            jvm.Job.Message = $"Windows app: Removed. Found {app.Scan.Items.Count} leftover item(s).";
+            // The History row keeps what the removal said, and stays "not succeeded" when part of it failed.
+            jvm.Job.Status = app.FullySucceeded ? JobStatus.Completed : JobStatus.CompletedWithWarnings;
+            jvm.Job.Message = $"Windows app: {app.Note} Found {app.Scan.Items.Count} leftover item(s).";
             jvm.Sync();
             vm._historyEntries[jvm.Job] = (app.HistoryId, app.Timestamp);
             vm.Log($"{jvm.Name}: {jvm.Job.Message}");
