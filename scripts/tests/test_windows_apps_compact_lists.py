@@ -98,6 +98,21 @@ class AppsWindowCompactListTests(unittest.TestCase):
         self.assertIn("ButtonBase", behind)
         self.assertIn("vm.OpenDetails();", behind)
 
+    def test_details_reopen_on_the_selected_row_and_reset_when_the_selection_is_lost(self) -> None:
+        root = tree(VIEWS / "ProgramsView.xaml")
+        grid = next(node for node in root.iter(WPF + "DataGrid"))
+        # A click on the row that is already selected raises no SelectionChanged.
+        self.assertEqual(grid.get("MouseLeftButtonUp"), "OnRowMouseUp")
+        behind = read(VIEWS / "ProgramsView.xaml.cs")
+        handler = behind[behind.index("private void OnRowMouseUp"):behind.index("private static bool IsOverButton")]
+        self.assertIn("FindRow(d) == null || IsOverButton(d)", handler)
+        self.assertIn("vm.OnRowChosen(quiet: false);", handler)
+        self.assertNotIn("RightButton", handler)  # a right-click still opens only the menu
+        model = read(APP / "ViewModels" / "ProgramsViewModel.cs")
+        changed = model[model.index("partial void OnSelectedItemChanged"):model.index("partial void OnSelectedTabChanged")]
+        self.assertIn("if (value == null) IsDetailsOpen = false;", changed)
+        self.assertIn("value?.EnsureIcon();", changed)
+
     def test_search_and_buttons_sit_beside_the_tabs(self) -> None:
         bars = tree(VIEWS / "HeaderToolbars.xaml")
         expected = {

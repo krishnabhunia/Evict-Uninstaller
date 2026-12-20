@@ -40,21 +40,35 @@ public partial class ProgramsView : UserControl
         vm.OnRowChosen(quiet);
     }
 
+    /// <summary>A click on a row that is already selected changes no selection, so it is handled here:
+    /// after × on the panel, or after a right-click, a click on the same program shows its details.
+    /// A row's checkbox and Uninstall button keep the click for themselves and never reach this.</summary>
+    private void OnRowMouseUp(object sender, MouseButtonEventArgs e)
+    {
+        if (DataContext is not ProgramsViewModel vm || e.OriginalSource is not DependencyObject d) return;
+        if (FindRow(d) == null || IsOverButton(d)) return;
+        vm.OnRowChosen(quiet: false);
+    }
+
     private static bool IsOverButton(DependencyObject? d)
     {
         while (d != null && d is not DataGridRow)
         {
             if (d is System.Windows.Controls.Primitives.ButtonBase) return true;
-            d = d is System.Windows.Media.Visual or System.Windows.Media.Media3D.Visual3D
-                ? System.Windows.Media.VisualTreeHelper.GetParent(d)
-                : LogicalTreeHelper.GetParent(d);
+            d = ParentOf(d);
         }
         return false;
     }
 
-    private static DataGridRow? FindRow(DependencyObject d)
+    private static DataGridRow? FindRow(DependencyObject? d)
     {
-        while (d != null && d is not DataGridRow) d = System.Windows.Media.VisualTreeHelper.GetParent(d);
+        while (d != null && d is not DataGridRow) d = ParentOf(d);
         return d as DataGridRow;
     }
+
+    /// <summary>Text inside a cell (a Run) is not a visual, so the visual tree alone cannot be walked from it.</summary>
+    private static DependencyObject? ParentOf(DependencyObject d) =>
+        d is System.Windows.Media.Visual or System.Windows.Media.Media3D.Visual3D
+            ? System.Windows.Media.VisualTreeHelper.GetParent(d) ?? LogicalTreeHelper.GetParent(d)
+            : LogicalTreeHelper.GetParent(d);
 }
