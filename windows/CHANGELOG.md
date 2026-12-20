@@ -1,5 +1,24 @@
 # Changelog
 
+## 4.9.0 — 2026-12-20
+
+<!-- Evict automatic release; base: win-v4.8.1 -->
+
+- Claude : Feature: short lines between the column titles show where a column can be dragged (LS2 B, #65) — 4.9.0
+- The headers of Programs, Store apps, Browser extensions and the two Updates lists have a short line between the column titles, so you can see where one column ends and drag it there.
+- The lines are in the header only; the rows have no vertical lines.
+- A line stands only where a drag works: there is none after the checkbox column and none after the last column.
+- With the mouse on a line, the line turns orange and thicker and the pointer becomes the resize pointer.
+- About 10 px around a line take the mouse, on both sides of it; before, only a hidden strip of 6 px at the end of each title did.
+- The other lists (Startup, Windows updates, System cleanup, Registry cleaner, Excluded updates, the Info tables, leftover review) get no lines: they were not in the approved design, and their columns are not covered by the drag fix of #64.
+- The two ideas on the "To decide" frame of the canvas are not built: a "Reset all column widths" entry on a right-click of a title, and remembering the widths after the page is closed. A double-click on a column edge already fits the column to its content (a WPF behaviour, unchanged).
+- In Browser extensions the mouse takes the 6 px before a line, not both sides (it is a different kind of list in WPF).
+- The Mac app is not changed.
+- The two grips: the line, its orange state, the wider strip — `windows/src/Evict.App/Styles/Controls.xaml` → `Header.Grip.Right`, `Header.Grip.Left`
+- Headers that use them — `Styles/DataGrid.xaml` → `DataGrid.ColumnHeader` (adds `PART_LeftHeaderGripper`); `Styles/Controls.xaml` → `GridViewHeader`
+- Switch per list — `Controls/HeaderGrip.cs` (`HeaderGrip.Lines`, inherited), set in `DataGrid.Compact`, `ListView.Striped` and on the two Updates lists
+- Line colour — `Themes/Light.xaml`, `Themes/Dark.xaml` → `Brush.Header.Grip`
+
 ## 4.8.1 — 2026-12-20
 
 <!-- Evict automatic release; base: win-v4.8.0 -->
