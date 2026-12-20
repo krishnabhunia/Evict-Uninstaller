@@ -1,5 +1,14 @@
 # Changelog
 
+## 4.7.1 — 2026-12-20
+
+<!-- Evict automatic release; base: win-v4.7.0 -->
+
+- Claude : Fix: a click on the selected program opens its details again, and a filtered-out program closes them for good (AL2 B, #59) — 4.7.1
+- A click on the program that is already selected now opens its details. Before, after closing the panel with × or after a right-click, the same program had to be double-clicked or another program selected first.
+- When the selected program leaves the list through a filter, a search or a refresh, the details panel stays closed until a program is clicked. Before, a right-click on another program could open the panel, although a right-click should open only the menu.
+- A row's checkbox and its Uninstall button still do not open the panel.
+
 ## 4.7.0 — 2026-12-19
 
 <!-- Evict automatic release; base: win-v4.6.0 -->
