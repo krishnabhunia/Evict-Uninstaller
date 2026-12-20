@@ -71,8 +71,9 @@ class AppsWindowCompactListTests(unittest.TestCase):
         columns = [node for node in root.iter(WPF + "DataGridTemplateColumn")]
         last = columns[-1]
         self.assertTrue(any(node.get("Content") == "Uninstall" for node in last.iter(WPF + "Button")))
-        self.assertGreaterEqual(float(last.get("Width")), 124)
-        self.assertEqual(last.get("MinWidth"), last.get("Width"))
+        # Since design LS1 the column also takes the spare width of the list, so the 124 px is its minimum.
+        self.assertGreaterEqual(float(last.get("MinWidth")), 124)
+        self.assertTrue(last.get("Width").endswith("*"))
 
     def test_details_panel_opens_for_a_clicked_program_and_pins_its_buttons(self) -> None:
         root = tree(VIEWS / "ProgramsView.xaml")
@@ -158,7 +159,8 @@ class AppsWindowCompactListTests(unittest.TestCase):
             self.assertIn(binding, apps)
         self.assertIn("Apps marked non-removable by Windows are greyed out.", apps)
         extensions = read(VIEWS / "BrowserExtensionsView.xaml")
-        for binding in ("StatusText", "IsBusy", "RemoveSelectedCommand", "ListView.Flat"):
+        # Since design LS1 the list uses ListView.Striped: ListView.Flat rows with every second row shaded.
+        for binding in ("StatusText", "IsBusy", "RemoveSelectedCommand", "ListView.Striped"):
             self.assertIn(binding, extensions)
         self.assertIn("Removal requires the browser to be closed.", extensions)
 

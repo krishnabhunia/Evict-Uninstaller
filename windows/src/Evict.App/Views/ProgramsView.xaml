@@ -92,7 +92,9 @@
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
 
-                            <DataGridTemplateColumn Header="Name" Width="*" MinWidth="220" SortMemberPath="Name">
+                            <!-- Columns sit together at the left (design LS1, option A): Name stops at 360 px and the last
+                                 column takes the spare width. 100* against * gives Name the room first on a narrow window. -->
+                            <DataGridTemplateColumn Header="Name" Width="100*" MinWidth="220" MaxWidth="360" SortMemberPath="Name">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate DataType="{x:Type vm:ProgramItemViewModel}">
                                         <Grid>
@@ -118,16 +120,18 @@
                                                 </Image>
                                             </Grid>
                                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                                <StackPanel Orientation="Horizontal">
-                                                    <TextBlock Text="{Binding Name}" Style="{StaticResource Cell.Primary}" ToolTip="{Binding Name}" MaxWidth="320" />
-                                                    <Border Style="{StaticResource Tag}" Background="{DynamicResource Brush.Warning.Subtle}" Visibility="{Binding IsBundleSuspect, Converter={StaticResource BoolToVis}}">
-                                                        <TextBlock Text="Bundleware" Style="{StaticResource Tag.Text}" Foreground="{DynamicResource Brush.Warning}" />
-                                                    </Border>
-                                                    <Border Style="{StaticResource Tag}" Background="{DynamicResource Brush.Danger.Subtle}" Visibility="{Binding HasUninstallIssue, Converter={StaticResource BoolToVis}}"
+                                                <!-- The tags are docked first (the last one in the file is nearest the name), so the name gets the
+                                                     width that is left and ends with "…" instead of pushing the tags out of the column. -->
+                                                <DockPanel HorizontalAlignment="Left">
+                                                    <Border DockPanel.Dock="Right" Style="{StaticResource Tag}" Background="{DynamicResource Brush.Danger.Subtle}" Visibility="{Binding HasUninstallIssue, Converter={StaticResource BoolToVis}}"
                                                             ToolTip="{Binding UninstallIssueText}">
                                                         <TextBlock Text="Problem" Style="{StaticResource Tag.Text}" Foreground="{DynamicResource Brush.Danger.Text}" />
                                                     </Border>
-                                                </StackPanel>
+                                                    <Border DockPanel.Dock="Right" Style="{StaticResource Tag}" Background="{DynamicResource Brush.Warning.Subtle}" Visibility="{Binding IsBundleSuspect, Converter={StaticResource BoolToVis}}">
+                                                        <TextBlock Text="Bundleware" Style="{StaticResource Tag.Text}" Foreground="{DynamicResource Brush.Warning}" />
+                                                    </Border>
+                                                    <TextBlock Text="{Binding Name}" Style="{StaticResource Cell.Primary}" ToolTip="{Binding Name}" />
+                                                </DockPanel>
                                                 <TextBlock Text="{Binding PublisherLine}" Style="{StaticResource Cell.Secondary}" FontSize="11.5" ToolTip="{Binding PublisherLine}" />
                                             </StackPanel>
                                             <TextBlock Grid.Column="2" Text="{Binding StatusGlyph}" FontSize="13" Margin="8,0,4,0" ToolTip="{Binding StatusTooltip}"
@@ -188,11 +192,12 @@
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <!-- 124 px: the whole word "Uninstall" with its padding (104 px cut the last letter). -->
-                            <DataGridTemplateColumn Width="124" MinWidth="124" CanUserResize="False" CanUserSort="False">
+                            <!-- At least 124 px: the whole word "Uninstall" with its padding (104 px cut the last letter).
+                                 The button sits right after "Last used"; the rest of the column is the spare width of the list. -->
+                            <DataGridTemplateColumn Width="*" MinWidth="124" CanUserResize="False" CanUserSort="False">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate DataType="{x:Type vm:ProgramItemViewModel}">
-                                        <Button Style="{StaticResource Button.DangerText}" Content="Uninstall" HorizontalAlignment="Right" Margin="0,0,8,0"
+                                        <Button Style="{StaticResource Button.DangerText}" Content="Uninstall" HorizontalAlignment="Left" Margin="0,0,8,0"
                                                 Command="{Binding DataContext.UninstallOneCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
                                                 AutomationProperties.Name="{Binding Name, StringFormat=Uninstall {0}}" />
                                     </DataTemplate>

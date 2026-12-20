@@ -50,12 +50,20 @@ public partial class SoftwareUpdaterView : UserControl
 
     // Group headers can retain their previous extent when the window shrinks.
     // Give both flexible columns a finite share of the actual remaining viewport.
+    private const double HistoryProgramNaturalWidth = 300;
+    private const double HistoryVersionsNaturalWidth = 260;
+
     private void HistorySizeChanged(object sender, SizeChangedEventArgs e)
     {
         if (!e.WidthChanged) return;
         double flexible = Math.Max(305, e.NewSize.Width - 70 - 154 - 68 - SystemParameters.VerticalScrollBarWidth - 12);
-        HistoryProgram.Width = Math.Floor(flexible * .49);
-        HistoryVersions.Width = Math.Floor(flexible * .51);
+        // Columns sit together at the left (design LS1, option A): Program and Version stop at the width their
+        // values need, and the last column (Took) takes the spare width so a click anywhere on a row still counts.
+        double versions = Math.Min(HistoryVersionsNaturalWidth, Math.Floor(flexible * .51));
+        double program = Math.Min(HistoryProgramNaturalWidth, flexible - versions);
+        HistoryProgram.Width = program;
+        HistoryVersions.Width = versions;
+        HistoryTook.Width = 68 + Math.Max(0, flexible - program - versions);
     }
 
     private void ViewChanged(object sender, RoutedEventArgs e)
