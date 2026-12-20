@@ -353,6 +353,55 @@ public class LeftoverCompletenessTests
         Assert.True(LeftoverPlaces.AutoRemovable(entry, sendToRecycleBin: false));
     }
 
+    [Fact]
+    public async Task Undoing_a_path_entry_tells_running_programs_that_path_is_back()
+    {
+        var entry = new LeftoverItem { Kind = LeftoverKind.PathEntry, Path = @"HKCU\Environment\Path → C:\Foo", Hive = RegistryHive.CurrentUser, SubKey = "Environment", ValueName = "Path", PathSegment = @"C:\Foo" };
+        var key = new LeftoverItem { Kind = LeftoverKind.RegistryKey, Path = @"HKCU\Software\Fixture" };
+
+        int broadcasts = 0;
+        var withPath = new CleanupResult { RegistryBackupFile = "with-path.reg" };
+        withPath.RemovedItems.Add(entry);
+        withPath.RemovedItems.Add(key);
+        var undo = new CleanupUndo((_, _) => Task.FromResult(new RecycleBinService.RestoreResult()), _ => Task.FromResult((true, "restored")), () => broadcasts++);
+        undo.BeginIfFirst();
+        undo.Record(new[] { entry, key }, withPath, sentToRecycleBin: true);
+        Assert.True((await undo.UndoAsync()).Ok);
+        Assert.Equal(1, broadcasts);
+
+        var keysOnly = new CleanupResult { RegistryBackupFile = "keys-only.reg" };
+        keysOnly.RemovedItems.Add(key);
+        undo.Record(new[] { key }, keysOnly, sentToRecycleBin: true);
+        Assert.True((await undo.UndoAsync()).Ok);
+        Assert.Equal(1, broadcasts);   // no PATH in that backup: nothing to announce
+    }
+
+    [Fact]
+    public async Task A_failed_registry_restore_announces_nothing()
+    {
+        var entry = new LeftoverItem { Kind = LeftoverKind.PathEntry, Path = @"HKCU\Environment\Path → C:\Foo", Hive = RegistryHive.CurrentUser, SubKey = "Environment", ValueName = "Path", PathSegment = @"C:\Foo" };
+        int broadcasts = 0;
+        var result = new CleanupResult { RegistryBackupFile = "with-path.reg" };
+        result.RemovedItems.Add(entry);
+        var undo = new CleanupUndo((_, _) => Task.FromResult(new RecycleBinService.RestoreResult()), _ => Task.FromResult((false, "import failed")), () => broadcasts++);
+        undo.BeginIfFirst();
+        undo.Record(new[] { entry }, result, sentToRecycleBin: true);
+        Assert.False((await undo.UndoAsync()).Ok);
+        Assert.Equal(0, broadcasts);
+        Assert.True(undo.CanUndo);
+    }
+
+    [Fact]
+    public void Items_waiting_for_the_restart_have_a_line_and_a_history_note()
+    {
+        var result = new CleanupResult();
+        Assert.Empty(result.ScheduledLines);
+        Assert.Equal("", result.ScheduledNote);
+        result.ScheduledForRestart.Add(Item(LeftoverKind.File, LeftoverConfidence.High, @"C:\Program Files\Foo\in-use.dll"));
+        Assert.Equal(new[] { @"C:\Program Files\Foo\in-use.dll: in use – Windows deletes it at the next restart." }, result.ScheduledLines);
+        Assert.Equal(" 1 item(s) in use are deleted at the next restart.", result.ScheduledNote);
+    }
+
     private sealed class Fixture : IDisposable
     {
         public string Root { get; } = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "evict-leftover-complete-" + Guid.NewGuid().ToString("N"))).FullName;

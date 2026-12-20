@@ -105,6 +105,10 @@ public sealed class CleanupResult
     public List<(LeftoverItem Item, string Error)> Errors { get; } = new();
     /// <summary>Items that are in use now: Windows deletes them at the next restart. Neither removed nor failed.</summary>
     public List<LeftoverItem> ScheduledForRestart { get; } = new();
+    /// <summary>One line per item waiting for the restart, for the lists that show what was not removed.</summary>
+    public IEnumerable<string> ScheduledLines => ScheduledForRestart.Select(i => $"{i.Path}: in use – Windows deletes it at the next restart.");
+    /// <summary>" 2 item(s) in use are deleted at the next restart." for History notes; empty when nothing waits.</summary>
+    public string ScheduledNote => ScheduledForRestart.Count == 0 ? "" : $" {ScheduledForRestart.Count} item(s) in use are deleted at the next restart.";
     /// <summary>Vendor folders and registry keys that became empty when their last program item was removed, and were removed too.</summary>
     public List<string> EmptyParentsRemoved { get; } = new();
 }

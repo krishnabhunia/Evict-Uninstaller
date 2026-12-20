@@ -122,6 +122,28 @@ class CleanupTests(unittest.TestCase):
         self.assertIn("PathUtil.IsProtectedRoot(path, checkProtectedNames: true)", block)
 
 
+class OtherCleanupWindowsTests(unittest.TestCase):
+    """Residual Cleaner and Force Uninstall use the same cleaner: an item waiting for the restart must be shown there too."""
+
+    def test_residual_cleaner_lists_and_records_items_waiting_for_the_restart(self) -> None:
+        residual = read(APP / "ViewModels" / "ResidualViewModel.cs")
+        self.assertIn("foreach (var line in result.ScheduledLines) Errors.Add(line);", residual)
+        self.assertIn("result.ScheduledNote", residual)
+
+    def test_force_uninstall_lists_and_records_items_waiting_for_the_restart(self) -> None:
+        force = read(APP / "ViewModels" / "ForceUninstallViewModel.cs")
+        self.assertIn("foreach (var item in result.ScheduledForRestart) _scheduledForRestart[item.Path]", force)
+        self.assertIn("ShowScheduledForRestart();", force)
+        self.assertIn("item(s) in use are deleted at the next restart.", force)
+        # A retry clears the list of problems; a new removal run starts with nothing pending.
+        self.assertIn("Errors.Clear();\n        _scheduledForRestart.Clear();", force)
+
+    def test_undo_announces_a_restored_path(self) -> None:
+        undo = read(CORE / "Services" / "CleanupUndo.cs")
+        self.assertIn("if (backup.Items.Any(i => i.Kind == LeftoverKind.PathEntry)) _environmentChanged();", undo)
+        self.assertLess(undo.index("if (!regOk) break;"), undo.index("_environmentChanged();"))
+
+
 class WindowsAppsTests(unittest.TestCase):
     def setUp(self) -> None:
         self.apps = read(APP / "ViewModels" / "WindowsAppsViewModel.cs")
