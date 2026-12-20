@@ -1,5 +1,22 @@
 # Changelog
 
+## 4.10.0 — 2026-12-20
+
+<!-- Evict automatic release; base: win-v4.9.0 -->
+
+- Claude : Feature: remove the data folders, settings and registry entries an uninstall leaves behind (#67) — 4.10.0
+- Automatic leftover removal now removes "Safe" and "Likely" items, as Settings already said. Before, it removed only "Safe" items, so data folders and registry keys found by name were left. "Review" items always stay and are listed in the log.
+- The leftover search also covers `.name` folders in the user profile (listed as "Review"), `Program Files\Common Files`, PATH entries that point into the program folder, and event-log sources the program registered.
+- When the last program of a vendor is removed, the empty vendor folder and the empty vendor registry key are removed too.
+- When some leftovers could not be removed, the dialog also offers "Delete permanently – anything still in use is removed at the next restart". Items waiting for the restart are shown as such, not as failed.
+- After a Store app is removed, Evict searches for its leftover data folders and settings keys and opens the leftover list when it finds any.
+- Closing the uninstall window at the leftover list now writes the run to History and the log (nothing is removed, as before).
+- Settings: automatic removal on, Recycle Bin on, Evict running as administrator. With that setting only "Safe" items were removed.
+- 20 Dec: two batch runs over 24 NVIDIA components ended at the leftover list; the window was closed, 0 items removed, no History row.
+- The log holds no case of the Recycle Bin refusing an uninstall leftover, so the restart option is built from the code review, not from a logged failure.
+- Registry Cleaner: 12 Windows-protected `Classes\CLSID` keys that it cannot delete (log of 28 Oct). A separate tool, not changed here.
+- Other accounts' registry for a Store app removed for all users (their hives are not loaded).
+
 ## 4.9.0 — 2026-12-20
 
 <!-- Evict automatic release; base: win-v4.8.1 -->
