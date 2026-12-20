@@ -46,6 +46,20 @@ Every text colour used in the lists keeps a contrast of at least 4.5 : 1 on the 
 
 4.8.0 kept the columns at the left with WPF "star" widths (a column that takes a share of the spare width) and a width limit on the name column. With a star column in a list, WPF does not simply widen the column you drag: it takes the width from the columns to its right, and only from columns that can be resized themselves. The last column of Programs cannot be resized, so "Last used" could not be widened at all, and a wider Name squeezed Size, Installed and Last used. 4.8.1 uses plain pixel widths on these four lists and sets the two special columns in code (`ColumnFit`): the wide text column shrinks only when the list is too narrow, and the last column takes what is left.
 
+## Lines between the column titles (4.9.0)
+
+Approved design canvas: <https://claude.ai/artifact/J6WQnh3bh7dNz1CP9hy4DK> (LS2, option B).
+
+| SrNo. | Part | What you see |
+|---|---|---|
+| 1 | Header of the five lists | A short line (16 px high) between the column titles. The rows have no vertical lines |
+| 2 | Where a line stands | Only at a column edge that can be dragged: none after the checkbox column, none after the last column |
+| 3 | Mouse on a line | The line turns orange and thicker and the pointer becomes the resize pointer |
+| 4 | Where the mouse can grab | About 10 px around the line: the end of one title and the start of the next (Browser extensions: 6 px before the line) |
+| 5 | Other lists | No lines, as before |
+
+How it is made: `Styles/Controls.xaml` has the two grips `Header.Grip.Right` and `Header.Grip.Left`; the header templates (`DataGrid.ColumnHeader`, `GridViewHeader`) use them. A list switches the lines on with `controls:HeaderGrip.Lines="True"` (`Controls/HeaderGrip.cs`), set in `DataGrid.Compact`, in `ListView.Striped` and on the two Updates lists. WPF hides the grip of a column that cannot be resized, and the line is part of the grip, so a line never stands where a drag would do nothing. Tests: `scripts/tests/test_windows_lists_header_lines.py`.
+
 ## Not changed
 
 The other lists (Startup, Windows updates, System cleanup, Registry cleaner, Excluded updates, the Info tables, leftover review) keep their columns and plain rows.
